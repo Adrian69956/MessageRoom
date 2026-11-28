@@ -25,7 +25,7 @@
 
       <button class="rail-btn rail-extra" id="railAdmin" title="Админ-панель" style="display:none"><svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg></button>
       <button class="rail-btn rail-extra" id="railTheme" title="Ночной режим"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg></button>
-      <button class="rail-me rail-extra" id="railMe" title="Мой профиль"><div class="avatar" id="railAvatar"></div></button>
+      
     </nav>
 
     <aside class="left" id="left">
@@ -411,7 +411,8 @@
           <div class="pc-status" id="infoStatus"></div>
         </div>
         <nav class="chat-content-tabs profile-content-tabs" id="chatContentTabs" aria-label="Содержимое профиля">
-          <button type="button" class="active" data-content-tab="media">Медиа</button>
+          <button type="button" class="active" data-content-tab="all">Все</button>
+          <button type="button" data-content-tab="media">Медиа</button>
           <button type="button" data-content-tab="files">Файлы</button>
           <button type="button" data-content-tab="voice">Голосовые</button>
           <button type="button" data-content-tab="links">Ссылки</button>
@@ -444,7 +445,16 @@
         <div class="create-choice-list">
           <button type="button" id="chooseCreateGroup"><span class="create-choice-icon">👥</span><span><b>Создать группу</b><small>Общайтесь с друзьями</small></span><span>›</span></button>
           <button type="button" id="chooseCreateChannel"><span class="create-choice-icon">📢</span><span><b>Создать канал</b><small>Публикуйте новости и записи</small></span><span>›</span></button>
+          <button type="button" id="chooseAddByEmail"><span class="create-choice-icon">✉️</span><span><b>Добавить по почте</b><small>Найти пользователя по email</small></span><span>›</span></button>
         </div>
+      </div>
+      <div class="create-pane" id="createByEmail" hidden>
+        <header class="create-header"><button type="button" class="create-back" data-create-back="chooser" aria-label="Назад">‹</button><h2>Добавить по почте</h2><button type="button" class="create-close" data-create-close aria-label="Закрыть">×</button></header>
+        <div class="email-add-content">
+          <label class="field"><span>Введите почту</span><input id="addByEmailInput" type="email" placeholder="name@example.com" autocomplete="email" inputmode="email"></label>
+          <div class="settings-msg" id="addByEmailMessage" role="status"></div>
+        </div>
+        <footer class="create-footer"><button type="button" class="create-cancel" data-create-close>Отменить</button><button type="button" class="create-primary" id="addByEmailNext" disabled>Далее</button></footer>
       </div>
       <div class="create-pane" id="createGroupPeople" hidden>
         <header class="create-header"><button type="button" class="create-back" data-create-back="chooser" aria-label="Назад">‹</button><h2>Добавить участников</h2><button type="button" class="create-close" data-create-close aria-label="Закрыть">×</button></header>
