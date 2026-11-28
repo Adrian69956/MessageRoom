@@ -2013,7 +2013,7 @@ function openChatSettings(c) {
   const old = document.querySelector(".chat-settings-overlay"); if (old) old.remove();
   const overlay = el("div","chat-settings-overlay");
   const dialog = el("section","chat-settings-dialog");
-  dialog.innerHTML = '<h2>Настройки '+(c.type==="channel"?"канала":"группы")+'</h2>'+
+  dialog.innerHTML = '<div class="chat-settings-top"><div><span class="chat-settings-kicker">УПРАВЛЕНИЕ</span><h2>Настройки '+(c.type==="channel"?"канала":"группы")+'</h2></div><button type="button" class="chat-settings-close" id="csClose" aria-label="Закрыть">×</button></div>'+
     '<label>Название</label><input id="csTitle" maxlength="80">'+
     '<label>Фото чата</label><input id="csPhoto" type="file" accept="image/*">'+
     '<label>Описание</label><textarea id="csDescription" maxlength="1000"></textarea>'+
@@ -2036,6 +2036,7 @@ function openChatSettings(c) {
   CHAT_REACTION_CHOICES.forEach(emoji=>{const label=el("label");const cb=el("input");cb.type="checkbox";cb.value=emoji;cb.checked=(c.allowedReactions||[]).includes(emoji);label.append(cb,document.createTextNode(emoji));$c("csReactions").append(label);});
   $c("csVisibility").addEventListener("change",()=>{$c("csUsername").placeholder=$c("csVisibility").value==="public"?"Обязательно, 5–32 символа":"Необязательно";});
   $c("csCancel").onclick=()=>overlay.remove();
+  $c("csClose").onclick=()=>overlay.remove();
   overlay.addEventListener("click",e=>{if(e.target===overlay)overlay.remove();});
   $c("csSave").onclick=async()=>{
     const button=$c("csSave"),username=$c("csUsername").value.trim().toLowerCase();
