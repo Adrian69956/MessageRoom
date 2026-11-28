@@ -419,7 +419,7 @@ function updateTitle() {
   const n = me ? chats.filter((c) => !c.muted).reduce((s, c) => s + unreadCount(c), 0) : 0;
   document.title = (n ? "(" + n + ") " : "") + "MessageRoom";
   $("railBadge").textContent = n ? (n > 99 ? "99+" : String(n)) : "";
-  if (me) setAvatar($("railAvatar"), Object.assign({ id: me.id }, profiles[me.id] || {}));
+  const railAvatar=$("railAvatar"); if (me && railAvatar) setAvatar(railAvatar, Object.assign({ id: me.id }, profiles[me.id] || {}));
 }
 
 // ---------- Поиск людей ----------
@@ -2057,7 +2057,7 @@ function openChatSettings(c) {
 }
 
 function refreshInfo() {
-  currentContentTab = currentContentTab || "media";
+  currentContentTab = currentContentTab || "all";
   if (!infoPanel.classList.contains("open")) return;
   const c = currentChat();
   if (!c) { closeInfo(); return; }
