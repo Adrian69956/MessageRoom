@@ -1682,7 +1682,7 @@ let createChatSearchTimer=null;
 let createChatAvatarFile=null;
 let createChatAvatarPreviewUrl=null;
 const createOverlay=$("chatCreateOverlay");
-const createPanes=["createChooser","createGroupPeople","createGroupDetails","createChannelDetails","createChannelSuccess"];
+const createPanes=["createChooser","createByEmail","createGroupPeople","createGroupDetails","createChannelDetails","createChannelSuccess"];
 function showCreatePane(id){createPanes.forEach(pid=>$(pid).hidden=pid!==id);createOverlay.classList.add("open");createOverlay.setAttribute("aria-hidden","false");}
 function openCreateChooser(){createChatSelected.clear();createChatAvatarFile=null;showCreatePane("createChooser");renderCreateChatSelected();renderCreateChatPeople([]);}
 function closeCreateChat(){createOverlay.classList.remove("open");createOverlay.setAttribute("aria-hidden","true");if(createChatAvatarPreviewUrl){URL.revokeObjectURL(createChatAvatarPreviewUrl);createChatAvatarPreviewUrl=null;}createChatAvatarFile=null;}
@@ -1694,6 +1694,11 @@ function createAvatarPreview(file){createChatAvatarFile=file;if(createChatAvatar
 $("createChatVisible").addEventListener("click",openCreateChooser);
 $("chooseCreateGroup").addEventListener("click",async()=>{resetCreateChat("group");showCreatePane("createGroupPeople");const {data,error}=await sb.from("profiles").select("id,display_name,username,avatar_url").neq("id",me.id).order("display_name").limit(100);if(!error&&data)renderCreateChatPeople(data);});
 $("chooseCreateChannel").addEventListener("click",()=>{resetCreateChat("channel");showCreatePane("createChannelDetails");});
+$("chooseAddByEmail").addEventListener("click",()=>{$("addByEmailInput").value="";$("addByEmailMessage").textContent="";$("addByEmailNext").disabled=true;showCreatePane("createByEmail");setTimeout(()=>$("addByEmailInput").focus(),50);});
+const addEmailInput=$("addByEmailInput"),addEmailNext=$("addByEmailNext");
+addEmailInput.addEventListener("input",()=>{const v=addEmailInput.value.trim();addEmailNext.disabled=!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);$("addByEmailMessage").textContent="";});
+addEmailNext.addEventListener("click",async()=>{const email=addEmailInput.value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))return;addEmailNext.disabled=true;addEmailNext.textContent="Поиск…";$("addByEmailMessage").textContent="";try{const {data,error}=await sb.rpc("start_private_chat_by_email",{p_email:email});if(error)throw error;if(!data){$("addByEmailMessage").textContent="Пользователь не найден";return;}closeCreateChat();await loadAll();openChat(data);}catch(e){$("addByEmailMessage").textContent=(e.message||"").includes("dm_not_allowed")?"Пользователь запретил новые личные сообщения":"Не удалось открыть чат. Попробуйте позже.";}finally{addEmailNext.disabled=!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(addEmailInput.value.trim());addEmailNext.textContent="Далее";}});
+
 $("chatCreateClose").addEventListener("click",closeCreateChat);
 document.querySelectorAll("[data-create-close]").forEach(b=>b.addEventListener("click",closeCreateChat));
 document.querySelectorAll("[data-create-back]").forEach(b=>b.addEventListener("click",()=>{const target=b.dataset.createBack;showCreatePane(target==="people"?"createGroupPeople":target==="channel"?"createChannelDetails":target==="chooser"?"createChooser":"createChooser");}));
@@ -1729,7 +1734,7 @@ document.querySelectorAll(".rail-btn[data-rail]").forEach((b) => b.addEventListe
   showScreen(b.dataset.rail);
   if (window.innerWidth <= 768 && currentId) closeChat();
 }));
-$("railMe").addEventListener("click", () => { screenStack = ["scrChats", "scrSettings"]; showScreen("scrSettings"); if (window.innerWidth <= 768 && currentId) closeChat(); });
+const railMeButton=$("railMe");if(railMeButton)railMeButton.remove();
 $("railTheme").addEventListener("click", () => setTheme(prefs.theme === "dark" ? "light" : "dark"));
 $("railAdmin").addEventListener("click", () => $("adminOpen").click());
 
@@ -2078,12 +2083,13 @@ function refreshInfo() {
   }
   const profileTabs = $("chatContentTabs");
   if (profileTabs) {
-    profileTabs.style.display = ["group","channel"].includes(c.type) ? "flex" : "none";
+    profileTabs.style.display = "flex";
+    const membersTab=$("profileMembersTab");if(membersTab)membersTab.hidden=!["group","channel"].includes(c.type);
     const memberTab = $("profileMembersTab");
     if (memberTab) memberTab.textContent = c.type === "channel" ? "Подписчики" : "Участники";
     profileTabs.querySelectorAll("[data-content-tab]").forEach(b => b.classList.toggle("active", b.dataset.contentTab === currentContentTab));
   }
-  if (["group","channel"].includes(c.type)) showProfileContentTab(c, currentContentTab);
+  showProfileContentTab(c, currentContentTab);
   const tg = el("label", "tg-item toggle");
   tg.append(svgEl(ICONS.bell, "ii plain"), document.createTextNode("Уведомления"));
   const cb = el("input"); cb.type = "checkbox"; cb.checked = !c.muted;
@@ -2143,13 +2149,13 @@ async function showChatMembers(c) {
 }
 function showProfileContentTab(c,tab){
  const rows=$("infoRows");if(!rows)return;rows.innerHTML="";
- if(tab==="members"){showChatMembers(c);return;}
+ if(tab==="members"){if(["group","channel"].includes(c.type))showChatMembers(c);return;}
  const msgs=(c.messages||[]).slice().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
- const filtered=msgs.filter(m=>tab==="media"?!!m.media_path&&["image","video"].includes(m.media_type):tab==="files"?!!m.media_path&&!["image","video"].includes(m.media_type):tab==="voice"?!!m.voice_path:tab==="links"?/https?:/.test(m.text||""):false);
- if(!filtered.length){rows.append(el("div","info-row",({media:"Медиа пока нет",files:"Файлов пока нет",voice:"Голосовых пока нет",links:"Ссылок пока нет"})[tab]||"Пусто"));return;}
+ const filtered=msgs.filter(m=>tab==="all"?true:tab==="media"?!!m.media_path&&["image","video"].includes(m.media_type):tab==="files"?!!m.media_path&&!["image","video"].includes(m.media_type):tab==="voice"?!!m.voice_path:tab==="links"?/https?:/.test(m.text||""):false);
+ if(!filtered.length){rows.append(el("div","info-row",({all:"Сообщений пока нет",media:"Медиа пока нет",files:"Файлов пока нет",voice:"Голосовых пока нет",links:"Ссылок пока нет"})[tab]||"Пусто"));return;}
  filtered.forEach(m=>{const row=el("div","chat-member-row profile-content-item"),content=el("div","chat-member-meta");content.append(el("small","",nameOf(m.sender_id)),el("small","",fmtTime(m.created_at)));if(m.text)content.append(el("div","",m.text));if(m.media_path)appendMediaPreview(content,m.media_path,m.media_type,"chat-media");if(m.voice_path)content.append(voicePlayer(m.voice_path,m.voice_ms));row.append(content);rows.append(row);});
 }
-document.addEventListener("click",e=>{const tab=e.target.closest("#chatContentTabs [data-content-tab]");if(!tab)return;const c=currentChat();if(!c||!["group","channel"].includes(c.type))return;currentContentTab=tab.dataset.contentTab||"media";document.querySelectorAll("#chatContentTabs [data-content-tab]").forEach(b=>b.classList.toggle("active",b===tab));showProfileContentTab(c,currentContentTab);});
+document.addEventListener("click",e=>{const tab=e.target.closest("#chatContentTabs [data-content-tab]");if(!tab)return;const c=currentChat();if(!c)return;if(tab.dataset.contentTab==="members"&&!["group","channel"].includes(c.type))return;currentContentTab=tab.dataset.contentTab||"all";document.querySelectorAll("#chatContentTabs [data-content-tab]").forEach(b=>b.classList.toggle("active",b===tab));showProfileContentTab(c,currentContentTab);});
 
 $("chatHeader").addEventListener("click", (e) => {
   if (e.target.closest("#backBtn")) return;
