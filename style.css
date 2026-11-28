@@ -1241,3 +1241,6 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .chat-member-meta small{display:block;color:var(--text-muted)}
 .chat-member-role{font-size:12px;color:var(--text-muted)}
 @media(max-width:768px){.chat-content-tabs{padding-left:8px}.chat-settings-dialog{padding:16px}}
+
+/* Email add flow */
+.email-add-content{padding:18px 20px 10px}.email-add-content .field{display:flex;flex-direction:column;gap:9px}.email-add-content input{width:100%;box-sizing:border-box}.email-add-content .settings-msg{min-height:22px;margin-top:8px;color:var(--danger,#d44)}#addByEmailNext:disabled{opacity:.45;cursor:not-allowed}.chat-content-tabs [hidden]{display:none!important}.create-choice-list button{transition:background .16s ease,transform .16s ease}.create-choice-list button:hover{background:var(--hover,#f2f5f9);transform:translateX(2px)}
