@@ -2928,7 +2928,7 @@ function playCallSound(kind) {
     context = new AudioContextClass();
     const play = () => {
       if (stopped) return;
-      const notes = kind === "incoming" ? [660,880] : kind === "outgoing" ? [440,554] : [740,520];
+      const notes = kind === "incoming" ? [660,880] : kind === "outgoing" ? [440,554] : kind === "answer" ? [880,1100] : [520,390];
       notes.forEach((frequency,index) => {
         const oscillator = context.createOscillator(), gain = context.createGain();
         oscillator.type = "sine"; oscillator.frequency.value = frequency;
@@ -2941,7 +2941,7 @@ function playCallSound(kind) {
       });
     };
     play();
-    if (kind !== "end") timer = setInterval(play,kind === "incoming" ? 1150 : 1850);
+    if (kind === "incoming" || kind === "outgoing") timer = setInterval(play,kind === "incoming" ? 1150 : 1850);
   } catch (_) {}
   return () => { stopped=true; if(timer)clearInterval(timer); if(context && context.state!=="closed")context.close().catch(()=>{}); };
 }
@@ -3081,7 +3081,7 @@ function createCallPeer(call) {
     if(activeCall!==call)return;
     if(pc.connectionState==="connected"){
       clearTimeout(call.disconnectTimer);
-      if(!call.connectedAt){call.connectedAt=Date.now();startCallClock(call);if(call.stopTone){call.stopTone();call.stopTone=null;}playCallSound("end");}
+      if(!call.connectedAt){call.connectedAt=Date.now();startCallClock(call);if(call.stopTone){call.stopTone();call.stopTone=null;}playCallSound("answer");}
       setCallStatus("На связи");
     }else if(pc.connectionState==="connecting")setCallStatus("Соединение…");
     else if(pc.connectionState==="disconnected"){
@@ -3192,7 +3192,7 @@ async function endCall(notify, signalType) {
   if(call.stopTone){call.stopTone();call.stopTone=null;}
   if(call.speechFrame)cancelAnimationFrame(call.speechFrame);
   if(call.speechContext)call.speechContext.close().catch(()=>{});
-  if(call.connectedAt || (signalType==="hangup" && call.role==="caller")) await logCallMessage(call);
+  if(call.role==="caller" && (call.connectedAt || signalType==="hangup" || signalType==="reject")) await logCallMessage(call);
   playCallSound("end");
   if (notify && signalType) {
     try { await sendCallSignal(call, signalType); } catch (error) { console.warn("Could not notify call peer:", error); }
