@@ -1267,3 +1267,6 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .chat-settings-actions .primary{background:var(--accent);color:#fff}
 .chat-settings-error{padding:0 2px}
 @media(max-width:600px){.chat-settings-overlay{padding:10px;align-items:flex-end}.chat-settings-dialog{max-height:92vh;border-radius:22px 22px 14px 14px;padding:20px 17px 16px}.chat-settings-top h2{font-size:21px}}
+
+.cs-section-title{display:flex;align-items:center;gap:10px;margin:23px 0 7px;padding-top:15px;border-top:1px solid var(--border);font-size:11px;font-weight:850;letter-spacing:1.15px;text-transform:uppercase;color:var(--accent)}
+.chat-settings-dialog .setting-check{transition:border-color .15s,background .15s}.chat-settings-dialog .setting-check:hover{border-color:color-mix(in srgb,var(--accent) 42%,var(--border));background:color-mix(in srgb,var(--accent) 6%,var(--input-bg))}.chat-settings-dialog .setting-check[hidden]{display:none}.chat-settings-dialog .reaction-grid label{min-height:42px}
