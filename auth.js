@@ -24,6 +24,10 @@ let activeUserId = null;
 
 const HANDLE_RULE = /^[A-Za-z][A-Za-z0-9_]{4,31}$/;
 const HANDLE_HELP = "Юзернейм: 5–32 символа, латиница, цифры и _, первая — буква";
+function isReservedBrandHandle(value) {
+  const normalized = String(value || "").normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return normalized.includes("messageroom") || /^(message|room)(official|support|admin|team|bot|help)?$/.test(normalized);
+}
 
 function setAuthMode(mode) {
   authMode = mode;
@@ -58,6 +62,7 @@ function translateError(message) {
 // Проверка юзернейма: формат и уникальность
 async function checkHandle(handle) {
   if (!HANDLE_RULE.test(handle)) return HANDLE_HELP;
+  if (isReservedBrandHandle(handle)) return "Этот юзернейм зарезервирован MessageRoom";
   const { data, error } = await sb.rpc("username_available", { handle: handle });
   if (error) return translateError(error.message);
   if (!data) return "Этот юзернейм уже занят";
@@ -278,9 +283,21 @@ authForgot.addEventListener("click", async () => {
 [authEmail, authPassword, authUsername, authHandle].forEach((field) => {
   field.addEventListener("keydown", (e) => { if (e.key === "Enter") submitAuth(); });
 });
-logoutBtn.addEventListener("click", async () => {
-  if (!confirm("Выйти из аккаунта?")) return;
-  await sb.auth.signOut();
+logoutBtn.addEventListener("click", async (event) => {
+  event.preventDefault();
+  if (logoutBtn.disabled || !confirm("Выйти из аккаунта?")) return;
+  logoutBtn.disabled = true;
+  try {
+    const { error } = await sb.auth.signOut({ scope: "local" });
+    if (error) throw error;
+    activeUserId = null;
+    await handleSignedOut();
+  } catch (error) {
+    const message = "Не удалось выйти: " + (error?.message || "ошибка соединения");
+    const target = document.getElementById("setMsg");
+    if (target) { target.textContent = message; target.className = "settings-msg error"; }
+    else alert(message);
+  } finally { logoutBtn.disabled = false; }
 });
 
 const deleteAccountBtn = document.getElementById("deleteAccountBtn");
