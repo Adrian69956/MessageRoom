@@ -2979,7 +2979,7 @@ async function startCall(kind) {
   showCallUI("Подготовка звонка…", false);
   try {
     await ensureCallChannel(chat.id);
-    activeCall.localStream = await acquireCallMedia(kind, "user");
+    call.localStream = await acquireCallMedia(kind, "user");
     if (activeCall !== call) { call.localStream.getTracks().forEach(track => track.stop()); return; }
     if (kind === "video") callUi.localVideo.srcObject = call.localStream;
     createCallPeer(call);
@@ -2993,7 +2993,8 @@ async function startCall(kind) {
   } catch (error) {
     console.error("Could not start call:", error);
     toast(error.message || "Не удалось начать звонок");
-    endCall(false);
+    if (activeCall === call) endCall(false);
+    else if (call.localStream) call.localStream.getTracks().forEach(track => track.stop());
   }
 }
 async function handleCallSignal(chatId, signal) {
