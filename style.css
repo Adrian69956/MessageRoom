@@ -1433,3 +1433,17 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .report-queue-inline .settings-head h3{margin:0;font-size:16px}
 .report-queue-inline .report-queue-list{max-height:56vh}
 @media(max-width:650px){.report-queue-inline{max-height:72vh;padding:9px}.report-queue-inline .report-queue-list{max-height:60vh}}
+
+/* Rich text, selection controls and deleted-account presentation */
+.formatted-link{color:#2688e8!important;text-decoration:underline;cursor:pointer}
+.formatted-heading{font-weight:800;letter-spacing:.02em}
+.formatted-quote{display:block;border-left:3px solid var(--accent);padding:2px 0 2px 9px;margin:3px 0;color:var(--text-muted);font-style:italic}
+.message .text code{font-family:ui-monospace,SFMono-Regular,monospace;background:rgba(120,130,145,.15);border-radius:5px;padding:1px 4px}
+.selection-format-menu{position:fixed;z-index:10050;display:flex;gap:3px;align-items:flex-start;padding:6px;background:var(--bg);border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 30px #0003}
+.selection-format-menu button{border:0;background:transparent;color:var(--text);padding:8px 10px;border-radius:8px;white-space:nowrap;cursor:pointer}
+.selection-format-menu button:hover{background:var(--hover)}
+.selection-format-submenu{position:absolute;top:calc(100% + 5px);left:0;display:grid;grid-template-columns:repeat(2,minmax(120px,1fr));gap:2px;padding:6px;background:var(--bg);border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 30px #0003}
+.selection-format-submenu[hidden]{display:none}
+.av-deleted{background:#e9edf2!important;color:#738091!important;display:grid;place-items:center}
+.deleted-ghost{font-size:27px;line-height:1}
+@media(max-width:768px){.selection-format-menu{max-width:calc(100vw - 16px);flex-wrap:wrap}.selection-format-submenu{max-height:45vh;overflow:auto}}
