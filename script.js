@@ -1808,8 +1808,9 @@ function stopApp() {
 // ===================== Левая колонка: экраны и меню =====================
 function showScreen(id) {
   document.querySelectorAll("#left .screen").forEach((s) => s.classList.toggle("active", s.id === id));
-  const railId = id === "scrChats" || id === "scrArchive" ? id : "scrSettings";
+  const railId = id === "scrChats" || id === "scrContacts" || id === "scrArchive" ? id : "scrSettings";
   document.querySelectorAll(".rail-btn[data-rail]").forEach((b) => b.classList.toggle("active", b.dataset.rail === railId));
+  if (id === "scrContacts") renderContacts(contactRows);
   if (id === "scrSettings") fillSettingsView();
   if (id === "scrAccount") fillAccount();
   if (id === "scrPrivacy") fillPrivacy();
