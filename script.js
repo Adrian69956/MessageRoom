@@ -1327,7 +1327,7 @@ if(attachBtn&&attachMenu){
 function openPollComposer(){
  const c=currentChat();if(!c||!canWrite(c)){toast("В этом чате нельзя отправлять сообщения");return;}
  $("pollQuestion").value="";$("pollOptionsEditor").innerHTML='<input class="poll-option-input" maxlength="90" placeholder="Вариант 1"><input class="poll-option-input" maxlength="90" placeholder="Вариант 2">';
- $("pollMultiple").checked=false;$("pollAnonymous").checked=true;$("pollModal").hidden=false;$("pollQuestion").focus();
+ $("pollMultiple").checked=false;$("pollAnonymous").checked=false;$("pollModal").hidden=false;$("pollQuestion").focus();
 }
 function closePollComposer(){$("pollModal").hidden=true;}
 $("pollClose").addEventListener("click",closePollComposer);
@@ -1854,8 +1854,9 @@ async function toggleMessageReaction(m,emoji){
 async function deleteMessage(message){
  const c=currentChat();if(!c||!message)return;
  if(!confirm("Удалить это сообщение у всех участников чата?"))return;
- const {error}=await sb.from("messages").delete().eq("id",message.id).select("id").maybeSingle();
+ const {data:deleted,error}=await sb.from("messages").delete().eq("id",message.id).select("id").maybeSingle();
  if(error){toast("Не удалось удалить сообщение: "+error.message);return;}
+ if(!deleted){toast("Сообщение не удалено: нет прав или оно уже удалено");return;}
  if(message.media_path)await sb.storage.from("chat-media").remove([message.media_path]).catch(()=>{});
  if(message.voice_path)await sb.storage.from("chat-voice").remove([message.voice_path]).catch(()=>{});
  pollVoteCache.delete(message.id);
