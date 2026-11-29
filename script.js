@@ -510,6 +510,19 @@ function renderHeader() {
 
 function isAtBottom() { return messagesBox.scrollHeight - messagesBox.scrollTop - messagesBox.clientHeight < 80; }
 
+function appendCallHistoryCard(container, message, mine) {
+  const parts=message.split("|");
+  const cancelled=parts[1]==="cancelled";
+  const video=parts[2]==="video";
+  const duration=parts[3]||"";
+  const card=el("div","call-history-card");
+  const icon=el("span","call-history-icon",cancelled?"×":(mine?"↗":"↙"));
+  const details=el("span","call-history-details");
+  details.append(el("b","",cancelled?"Отменённый звонок":(mine?"Исходящий вызов":"Входящий вызов")));
+  details.append(el("small","",(video?"Видео":"Аудио")+(cancelled?"":(" · "+duration))));
+  card.append(icon,details);
+  container.append(card);
+}
 function renderMessages(opts) {
   opts = opts || {};
   const c = currentChat();
@@ -557,7 +570,8 @@ function renderMessages(opts) {
     const body = el("div", "text");
     if (m.voice_path) body.append(voicePlayer(m.voice_path, m.voice_ms));
     if (m.media_path) appendMediaPreview(body, m.media_path, m.media_type, "chat-media");
-    if (m.text) appendAnimatedMessageText(body, m.text);
+    if (m.text && m.text.startsWith("calllog|")) appendCallHistoryCard(body,m.text,mine);
+    else if (m.text) appendAnimatedMessageText(body, m.text);
     const meta = el("span", "meta");
     if (m.edited_at) meta.append(el("span", "edited", "изм."));
     meta.append(document.createTextNode(fmtTime(m.created_at)));
