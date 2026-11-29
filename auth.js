@@ -10,6 +10,9 @@ const authHandleWrap = document.getElementById("authHandleWrap");
 const authHandle = document.getElementById("authHandle");
 const authEmail = document.getElementById("authEmail");
 const authPassword = document.getElementById("authPassword");
+const authPasswordConfirm = document.getElementById("authPasswordConfirm");
+const authRecoveryCode = document.getElementById("authRecoveryCode");
+const authRecoveryCodeWrap = document.getElementById("authRecoveryCodeWrap");
 const authError = document.getElementById("authError");
 const authSubmit = document.getElementById("authSubmit");
 const authSwitch = document.getElementById("authSwitch");
@@ -19,7 +22,7 @@ const logoutBtn = document.getElementById("logoutBtn");
 let authMode = "login";     // login (вход), register (регистрация), setup (юзернейм), recovery (новый пароль)
 let pendingUser = null;     // кому нужно выбрать юзернейм
 let pendingProfile = null;
-let pendingRecovery = false; // пришёл по ссылке «сбросить пароль»
+let pendingRecovery = false; // подтверждённый recovery OTP-сеанс
 let activeUserId = null;
 
 const HANDLE_RULE = /^[A-Za-z][A-Za-z0-9_]{4,31}$/;
@@ -34,14 +37,17 @@ function setAuthMode(mode) {
   const reg = mode === "register";
   const setup = mode === "setup";
   const recovery = mode === "recovery";
+  const recoveryCode = mode === "recovery-code";
   authUsernameWrap.style.display = reg ? "block" : "none";
   authHandleWrap.style.display = reg || setup ? "block" : "none";
   authEmail.style.display = setup || recovery ? "none" : "block";
-  authPassword.style.display = setup ? "none" : "block";
-  authForgot.style.display = setup || recovery ? "none" : "block";
-  authTitle.textContent = recovery ? "Новый пароль" : setup ? "Придумайте юзернейм" : reg ? "Регистрация" : "Вход";
-  authSubmit.textContent = recovery ? "Сохранить пароль" : setup ? "Сохранить" : reg ? "Зарегистрироваться" : "Войти";
-  authSwitch.textContent = recovery ? "Отменить"
+  authPassword.style.display = setup || recoveryCode ? "none" : "block";
+  if (authPasswordConfirm) authPasswordConfirm.style.display = recovery ? "block" : "none";
+  if (authRecoveryCodeWrap) authRecoveryCodeWrap.style.display = recoveryCode ? "block" : "none";
+  authForgot.style.display = setup || recovery || recoveryCode ? "none" : "block";
+  authTitle.textContent = recovery ? "Новый пароль" : recoveryCode ? "Код из письма" : setup ? "Придумайте юзернейм" : reg ? "Регистрация" : "Вход";
+  authSubmit.textContent = recovery ? "Продолжить" : recoveryCode ? "Подтвердить код" : setup ? "Сохранить" : reg ? "Зарегистрироваться" : "Войти";
+  authSwitch.textContent = recovery || recoveryCode ? "Назад ко входу"
     : setup ? "Выйти из аккаунта"
     : reg ? "Уже есть аккаунт? Войти" : "Нет аккаунта? Зарегистрироваться";
   authError.textContent = "";
@@ -115,6 +121,7 @@ async function submitAuth() {
   try {
     if (authMode === "setup") await doSetup();
     else if (authMode === "register") await doRegister();
+    else if (authMode === "recovery-code") await verifyRecoveryCode();
     else if (authMode === "recovery") await doRecovery();
     else await doLogin();
   } finally {
@@ -125,11 +132,14 @@ async function submitAuth() {
 // Пришёл по ссылке «восстановить пароль» — просим новый
 async function doRecovery() {
   const password = authPassword.value;
+  const confirmation = authPasswordConfirm?.value || "";
   if (password.length < 6) { authError.textContent = "Пароль должен быть не короче 6 символов"; return; }
+  if (password !== confirmation) { authError.textContent = "Пароли не совпадают"; return; }
   const { error } = await sb.auth.updateUser({ password: password });
   if (error) { authError.textContent = translateError(error.message); return; }
   pendingRecovery = false;
   authPassword.value = "";
+  if (authPasswordConfirm) authPasswordConfirm.value = "";
   authError.textContent = "";
   const { data } = await sb.auth.getUser();
   if (data && data.user) { hideStatusScreen(); enterApp(data.user, null); }
@@ -260,7 +270,7 @@ async function handleSignedOut() {
 authSubmit.addEventListener("click", submitAuth);
 authSwitch.addEventListener("click", async () => {
   if (authMode === "setup") { await sb.auth.signOut(); return; }
-  if (authMode === "recovery") {
+  if (authMode === "recovery" || authMode === "recovery-code") {
     pendingRecovery = false;
     await sb.auth.signOut();
     setAuthMode("login");
@@ -273,14 +283,31 @@ authForgot.addEventListener("click", async () => {
   const email = authEmail.value.trim();
   if (!email) { authError.textContent = "Сначала введите почту в поле выше"; return; }
   authForgot.style.pointerEvents = "none";
-  const { error } = await sb.auth.resetPasswordForEmail(email, {
-    redirectTo: location.origin + location.pathname,
-  });
-  authForgot.style.pointerEvents = "";
-  if (error) { authError.textContent = translateError(error.message); return; }
-  authError.textContent = "Письмо отправлено на " + email + ". Откройте его и перейдите по ссылке.";
+  try {
+    const { error } = await sb.auth.resetPasswordForEmail(email);
+    if (error) { authError.textContent = translateError(error.message); return; }
+    authRecoveryCode.dataset.email = email;
+    setAuthMode("recovery-code");
+    authError.textContent = "Мы отправили код подтверждения на " + email + ". Введите его ниже.";
+    authRecoveryCode.focus();
+  } finally { authForgot.style.pointerEvents = ""; }
 });
-[authEmail, authPassword, authUsername, authHandle].forEach((field) => {
+
+async function verifyRecoveryCode() {
+  const email = authRecoveryCode.dataset.email || authEmail.value.trim();
+  const token = authRecoveryCode.value.trim().replace(/\s/g, "");
+  if (!email) { authError.textContent = "Не найдена почта для восстановления. Вернитесь ко входу."; return; }
+  if (!/^\d{6}$/.test(token)) { authError.textContent = "Введите шестизначный код из письма"; return; }
+  const { data, error } = await sb.auth.verifyOtp({ email, token, type: "recovery" });
+  if (error) { authError.textContent = translateError(error.message); return; }
+  pendingRecovery = true;
+  setAuthMode("recovery");
+  authPassword.value = "";
+  if (authPasswordConfirm) authPasswordConfirm.value = "";
+  authError.textContent = "Код подтверждён. Придумайте новый пароль.";
+  authPassword.focus();
+}
+[authEmail, authPassword, authPasswordConfirm, authRecoveryCode, authUsername, authHandle].filter(Boolean).forEach((field) => {
   field.addEventListener("keydown", (e) => { if (e.key === "Enter") submitAuth(); });
 });
 logoutBtn.addEventListener("click", async (event) => {
