@@ -129,7 +129,7 @@ function colorIndex(id) { let h = 0; for (const ch of String(id || "")) h = (h *
 function currentChat() { return chats.find((c) => c.id === currentId); }
 function nameOf(id) { const p = profiles[id]; return p ? p.display_name : "Пользователь удалён"; }
 function otherUserId(c) { return c.members.find((id) => id !== me.id); }
-function chatTitle(c) { return c.type === "private" ? nameOf(otherUserId(c)) : (c.title || "Чат"); }
+function chatTitle(c) { return c.type === "saved" ? "Избранное" : c.type === "private" ? nameOf(otherUserId(c)) : (c.title || "Чат"); }
 function isBlockedChat(c) { return c.type === "private" && blocked.has(otherUserId(c)); }
 function isSystemChat(c) { return c.type === "system" || c.type === "notice"; }
 function canWrite(c) { if (!c || isBlockedChat(c) || c.type === "notice") return false; if (isSystemChat(c)) return !!window.appStatus.is_admin; if (c.type === "channel") return ["owner","admin"].includes(c.role); return c.memberSettings ? c.memberSettings.can_send_messages !== false : true; }
@@ -154,6 +154,7 @@ function makeAvatar(c_or_p, size) {
   let name, id, url;
   if (c_or_p.kind === "archive") { a.classList.add("av-archive"); a.innerHTML = ICONS.archive; return a; }
   if (c_or_p.members) {     // чат
+    if (c_or_p.type === "saved") { a.classList.add("av-saved"); a.textContent = "★"; return a; }
     if (isSystemChat(c_or_p)) { a.classList.add("av-system"); a.innerHTML = ICONS.logo; return a; }
     const p = c_or_p.type === "private" ? profiles[otherUserId(c_or_p)] : null;
     name = chatTitle(c_or_p); id = p ? p.id : c_or_p.id; url = c_or_p.type === "private" ? (p && p.avatar_url) : (c_or_p.photo_path || null); if (c_or_p.type === "private" && !p) { a.classList.add("av-deleted"); a.innerHTML = '<svg class="deleted-ghost" viewBox="0 0 40 40" role="img" aria-label="Пользователь удалён"><path d="M20 4C11.7 4 6 10.7 6 19v14c0 2 2 3 3.5 1.8L14 31l6 4 6-4 4.5 3.8C32 36 34 35 34 33V19C34 10.7 28.3 4 20 4Z" fill="currentColor" opacity=".92"/><circle cx="15" cy="18" r="2" fill="#fff"/><circle cx="25" cy="18" r="2" fill="#fff"/></svg>'; return a; }
@@ -195,6 +196,7 @@ function lastSeenText(uid) {
 }
 function isOnline(uid) { const p = presence[uid]; return !!(p && p.last_seen && Date.now() - new Date(p.last_seen).getTime() < 120000); }
 function chatStatus(c) {
+  if (c.type === "saved") return { text: "Личные заметки и сохранённые сообщения", online: false };
   if (c.type === "notice") return { text: "личные уведомления", online: false };
   if (isSystemChat(c)) return { text: "служебные уведомления", online: false };
   if (c.type !== "private") return { text: c.members.length + (c.type === "channel" ? " подписчиков" : " участников"), online: false };
@@ -412,6 +414,7 @@ function renderChatList() {
       chatList.append(serviceItem);
     }
     const main = chats.filter((c) => !c.archived && visibleInList(c));
+    main.sort((a,b)=>(a.type==="saved"?-1:0)-(b.type==="saved"?-1:0));
     main.forEach((c) => chatList.append(chatItem(c)));
     if (!main.length) chatList.append(el("div", "list-note", "Чатов пока нет. Найдите человека по имени или @юзернейму в поиске."));
   }
@@ -440,6 +443,53 @@ async function searchPeople() {
 }
 search.addEventListener("input", () => { renderChatList(); clearTimeout(searchTimer); searchTimer = setTimeout(searchPeople, 300); });
 search.addEventListener("keydown", (e) => { if (e.key === "Escape") { search.value = ""; searchResults = []; renderChatList(); search.blur(); } });
+
+const contactsList = $("contactsList"), contactsStatus = $("contactsStatus");
+function renderContacts(rows) {
+  contactsList.innerHTML = "";
+  if (!rows.length) { contactsList.append(el("div","list-note","Контакты не найдены.")); return; }
+  rows.forEach(p => {
+    const item=el("div","chat-item"); item.append(makeAvatar(p,""));
+    const info=el("div","chat-info"); info.append(el("div","chat-name",p.display_name||"Пользователь"),el("div","chat-last",p.username?"@"+p.username:""));
+    item.append(info); item.addEventListener("click",()=>startChatWith(p.id)); contactsList.append(item);
+  });
+}
+let contactsSearchTimer=null;
+$("contactsSearch").addEventListener("input",()=>{
+  clearTimeout(contactsSearchTimer); const q=$("contactsSearch").value.trim().replace(/^@/,"");
+  if(q.length<2){contactsList.innerHTML='<div class="list-note">Введите минимум два символа для поиска.</div>';return;}
+  contactsSearchTimer=setTimeout(async()=>{
+    const {data,error}=await sb.from("profiles").select("id,display_name,username,avatar_url").or("username.ilike.*"+q+"*,display_name.ilike.*"+q+"*").neq("id",me.id).limit(40);
+    if(error){contactsStatus.textContent="Не удалось выполнить поиск.";return;} renderContacts(data||[]);
+  },250);
+});
+$("contactsPermission").addEventListener("click",async()=>{
+  if(!navigator.contacts || typeof navigator.contacts.select!=="function"){contactsStatus.textContent="Этот браузер не поддерживает выбор контактов. Используйте поиск по имени, юзернейму или email.";return;}
+  try{
+    const picked=await navigator.contacts.select(["name","email"],{multiple:true}); let found=[];
+    for(const person of picked){for(const email of (person.email||[])){const {data,error}=await sb.rpc("start_private_chat_by_email",{p_email:String(email).trim().toLowerCase()});if(!error&&data){await loadAll();const c=chats.find(x=>x.id===data);const uid=c&&otherUserId(c);if(uid&&profiles[uid])found.push(profiles[uid]);}}}
+    renderContacts(found);contactsStatus.textContent=found.length?"Найдено контактов: "+found.length:"В выбранных контактах пока нет пользователей MessageRoom.";
+  }catch(e){contactsStatus.textContent=e.name==="AbortError"?"Выбор контактов отменён":"Не удалось получить контакты.";}
+});
+$("contactsEmailFind").addEventListener("click",async()=>{
+  const email=$("contactsEmail").value.trim().toLowerCase(); if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){contactsStatus.textContent="Введите корректный email.";return;}
+  const b=$("contactsEmailFind");b.disabled=true;
+  try{const {data,error}=await sb.rpc("start_private_chat_by_email",{p_email:email});if(error)throw error;if(!data){contactsStatus.textContent="Пользователь не найден.";return;}await loadAll();openChat(data);contactsStatus.textContent="Чат открыт.";}
+  catch(e){contactsStatus.textContent=(e.message||"").includes("dm_not_allowed")?"Пользователь запретил новые сообщения.":"Не удалось найти пользователя.";}
+  finally{b.disabled=false;}
+});
+function makeInviteUrl(){return location.origin+location.pathname+"?invite="+encodeURIComponent(me.id);}
+$("contactsInviteCopy").addEventListener("click",()=>copyText(makeInviteUrl(),"Ссылка приглашения скопирована"));
+$("contactsInviteShare").addEventListener("click",async()=>{if(navigator.share){try{await navigator.share({title:"MessageRoom",text:"Присоединяйся ко мне в MessageRoom",url:makeInviteUrl()});}catch(e){}}else copyText(makeInviteUrl(),"Ссылка приглашения скопирована");});
+$("contactsInviteChat").addEventListener("click",()=>{
+  const options=chats.filter(c=>c.type==="private"||c.type==="group");
+  if(!options.length){contactsStatus.textContent="Сначала откройте или создайте чат.";return;}
+  const names=options.map((c,i)=>(i+1)+". "+chatTitle(c)).join("\n");
+  const choice=Number(prompt("В какой чат отправить приглашение? Введите номер:\n"+names));
+  if(!Number.isInteger(choice)||choice<1||choice>options.length)return;
+  openChat(options[choice-1].id);input.value="Присоединяйся ко мне в MessageRoom: "+makeInviteUrl();autoGrow();input.focus();
+});
+
 
 async function startChatWith(userId) {
   const { data, error } = await sb.rpc("start_private_chat", { other_user: userId });
@@ -1831,6 +1881,7 @@ async function startApp(user) {
   searchResults = []; search.value = ""; presence = {};
   await loadBlocked();
   await loadAll();
+  if (!chats.some(c => c.type === "saved")) { const saved = await sb.rpc("get_or_create_saved_chat"); if (!saved.error) await loadAll(); else console.warn("Saved chat initialization:", saved.error); }
   if (typeof window.refreshMyModerationStatus === "function") window.refreshMyModerationStatus();
   subscribeRealtime();
   const admin = !!window.appStatus.is_admin;
@@ -2338,7 +2389,7 @@ function refreshInfo() {
   if (["group","channel"].includes(c.type)) acts.append(infoAction(ICONS.info,c.type==="channel"?"Подписчики":"Участники",()=>{currentContentTab="members";const tabs=$("chatContentTabs");if(tabs){tabs.querySelectorAll("[data-content-tab]").forEach(b=>b.classList.toggle("active",b.dataset.contentTab==="members"));}showProfileContentTab(c,"members");}));
   acts.append(infoAction(ICONS.pinI, c.pinned ? "Открепить чат" : "Закрепить чат", () => setChatFlag(c, "pinned", !c.pinned)));
   acts.append(infoAction(ICONS.archI, c.archived ? "Вернуть из архива" : "В архив", () => setChatFlag(c, "archived", !c.archived)));
-  if (!isSystemChat(c)) {
+  if (!isSystemChat(c) && c.type !== "saved") {
     acts.append(infoAction(ICONS.broom, "Очистить историю", () => clearChat(c, false)));
     acts.append(infoAction(ICONS.trash, "Удалить чат", () => clearChat(c, true), true));
   }
