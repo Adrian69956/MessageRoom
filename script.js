@@ -2986,6 +2986,7 @@ async function startCall(kind) {
     const offer = await call.peer.createOffer();
     await call.peer.setLocalDescription(offer);
     await sendCallSignal(call, "offer", { description: call.peer.localDescription.toJSON(), kind });
+    if (activeCall !== call) return;
     setCallStatus("Вызов…");
     const callId = call.id;
     call.timeout = setTimeout(() => { if (activeCall && activeCall.id === callId) { toast("Нет ответа"); endCall(true, "hangup"); } }, 60000);
@@ -3048,7 +3049,7 @@ async function acceptIncomingCall() {
     const answer = await call.peer.createAnswer();
     await call.peer.setLocalDescription(answer);
     await sendCallSignal(call, "answer", { description: call.peer.localDescription.toJSON() });
-    showCallUI("Соединение…", false);
+    if (activeCall === call) showCallUI("Соединение…", false);
   } catch (error) {
     console.error("Could not accept call:", error);
     toast(error.message || "Не удалось принять звонок");
