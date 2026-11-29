@@ -156,7 +156,7 @@ function makeAvatar(c_or_p, size) {
   if (c_or_p.members) {     // чат
     if (isSystemChat(c_or_p)) { a.classList.add("av-system"); a.innerHTML = ICONS.logo; return a; }
     const p = c_or_p.type === "private" ? profiles[otherUserId(c_or_p)] : null;
-    name = chatTitle(c_or_p); id = p ? p.id : c_or_p.id; url = c_or_p.type === "private" ? (p && p.avatar_url) : (c_or_p.photo_path || null); if (c_or_p.type === "private" && !p) { a.classList.add("av-deleted"); a.innerHTML = '<span class="deleted-ghost" aria-label="Пользователь удалён">👻</span>'; return a; }
+    name = chatTitle(c_or_p); id = p ? p.id : c_or_p.id; url = c_or_p.type === "private" ? (p && p.avatar_url) : (c_or_p.photo_path || null); if (c_or_p.type === "private" && !p) { a.classList.add("av-deleted"); a.innerHTML = '<svg class="deleted-ghost" viewBox="0 0 40 40" role="img" aria-label="Пользователь удалён"><path d="M20 4C11.7 4 6 10.7 6 19v14c0 2 2 3 3.5 1.8L14 31l6 4 6-4 4.5 3.8C32 36 34 35 34 33V19C34 10.7 28.3 4 20 4Z" fill="currentColor" opacity=".92"/><circle cx="15" cy="18" r="2" fill="#fff"/><circle cx="25" cy="18" r="2" fill="#fff"/></svg>'; return a; }
   } else { name = c_or_p.display_name; id = c_or_p.id; url = c_or_p.avatar_url; }
   a.classList.add("av" + colorIndex(id));
   if (url) { const img = el("img"); img.src = url; img.alt = ""; img.onerror = () => img.remove(); a.append(img); }
@@ -1193,23 +1193,25 @@ function wrapComposerSelection(prefix,suffix,transform){
 function showComposerFormatMenu(){
   closeComposerFormatMenu();const start=input.selectionStart,end=input.selectionEnd;if(start===end)return;
   const rect=input.getBoundingClientRect(),menu=el("div","selection-format-menu");
-  const cut=el("button","","Вырезать"),copy=el("button","","Скопировать"),format=el("button","","Форматирование ▸");
+  const cut=el("button","","Вырезать"),copy=el("button","","Скопировать"),format=el("button","","Форматирование ▾");
+  cut.type=copy.type=format.type="button";
   cut.onclick=()=>{const t=input.value.slice(input.selectionStart,input.selectionEnd);copyText(t,"Текст вырезан");input.setRangeText("",input.selectionStart,input.selectionEnd,"end");autoGrow();closeComposerFormatMenu();};
   copy.onclick=()=>{copyText(input.value.slice(input.selectionStart,input.selectionEnd),"Текст скопирован");closeComposerFormatMenu();};
   const sub=el("div","selection-format-submenu");sub.hidden=true;
-  const choices=[["Жирный","**","**"],["Курсив","*","*"],["Моноширинный","\x60","\x60"],["Цитата","> ",""],["Ссылка","",""],["Заголовок","",""],["Подчёркнутый","__","__"],["Зачёркнутый","~~","~~"],["Обычный","",""]];
-  format.onclick=()=>{sub.hidden=!sub.hidden;};
+  const choices=[["Жирный","**","**"],["Курсив","*","*"],["Моноширинный","\\x60","\\x60"],["Цитата","",""],["Ссылка","",""],["Заголовок","",""],["Подчёркнутый","__","__"],["Зачёркнутый","~~","~~"],["Обычный","",""]];
+  format.onclick=()=>{sub.hidden=!sub.hidden;menu.classList.toggle("format-open",!sub.hidden);};
   choices.forEach(([label,prefix,suffix])=>{const b=el("button","",label);b.type="button";b.onclick=()=>{
     if(label==="Ссылка"){const raw=prompt("Введите ссылку (https://…)");if(!raw)return;let safe;try{const u=new URL(raw);if(!["http:","https:"].includes(u.protocol))throw Error();safe=u.href;}catch(e){toast("Введите корректную ссылку");return;}wrapComposerSelection("","",v=>"["+v+"]("+safe+")");}
     else if(label==="Заголовок")wrapComposerSelection("","",v=>"# "+v.toLocaleUpperCase("ru-RU"));
-    else if(label==="Цитата")wrapComposerSelection("","",v=>v.split("\n").map(line=>"> "+line).join("\n"));
-    else if(label==="Обычный")wrapComposerSelection("","",v=>v.replace(/\*\*|__|~~|\*|\x60|^> |^# /gm,""));
+    else if(label==="Цитата")wrapComposerSelection("","",v=>v.split("\\n").map(line=>"> "+line).join("\\n"));
+    else if(label==="Обычный")wrapComposerSelection("","",v=>v.replace(/\\*\\*|__|~~|\\*|\\x60|^> |^# /gm,""));
     else wrapComposerSelection(prefix,suffix);
     closeComposerFormatMenu();
   };sub.append(b);});
   menu.append(cut,copy,format,sub);document.body.append(menu);composerFormatMenu=menu;
+  const below=rect.bottom+8,above=rect.top-menu.offsetHeight-8;
   menu.style.left=Math.max(8,Math.min(rect.left,innerWidth-menu.offsetWidth-8))+"px";
-  menu.style.top=Math.max(8,rect.top-menu.offsetHeight-8)+"px";
+  menu.style.top=(below+menu.offsetHeight<innerHeight-8?below:Math.max(8,above))+"px";
 }
 input.addEventListener("mouseup",()=>setTimeout(showComposerFormatMenu,0));
 input.addEventListener("keyup",e=>{if(["Shift","ArrowLeft","ArrowRight","Home","End"].includes(e.key))setTimeout(showComposerFormatMenu,0);});
@@ -1564,6 +1566,22 @@ async function setChatFlag(c, field, value) {
   if (error) { toast("Не получилось: " + error.message); scheduleReload(); return; }
   if (field === "archived") toast(value ? "Чат перемещён в архив" : "Чат возвращён из архива");
   if (field === "muted") toast(value ? "Уведомления выключены" : "Уведомления включены");
+}
+async function deleteChatForEveryone(c){
+  const label=c.type==="channel"?"канал":"группу";
+  if(!confirm("Удалить "+label+" «"+chatTitle(c)+"» полностью для всех участников? Все сообщения и реакции будут удалены без возможности восстановления."))return;
+  const {error}=await sb.rpc("delete_chat_for_everyone",{p_chat_id:c.id});
+  if(error){toast("Не удалось удалить "+label+": "+error.message);return;}
+  const id=c.id;chats=chats.filter(x=>x.id!==id);if(currentId===id)closeChat();else renderAll();
+  closeInfo();toast((label==="канал"?"Канал":"Группа")+" удалён(а) для всех");
+}
+async function leaveChat(c){
+  const label=c.type==="channel"?"канал":"группу";
+  if(!confirm("Выйти из "+label+" «"+chatTitle(c)+"»?"))return;
+  const {error}=await sb.rpc("leave_chat",{p_chat_id:c.id});
+  if(error){toast("Не удалось выйти: "+error.message);return;}
+  chats=chats.filter(x=>x.id!==c.id);if(currentId===c.id)closeChat();else renderAll();
+  closeInfo();toast("Вы вышли из "+label);
 }
 async function clearChat(c, removeFromList) {
   if (isSystemChat(c)) { toast("Этот чат нельзя удалить или очистить"); return; }
@@ -2283,6 +2301,11 @@ function refreshInfo() {
 
   const acts = $("infoActions"); acts.innerHTML = "";
   if (["group","channel"].includes(c.type) && ["owner","admin"].includes(c.role)) acts.append(infoAction(ICONS.info,"Настройки "+(c.type==="channel"?"канала":"группы"),()=>openChatSettings(c)));
+  if(["group","channel"].includes(c.type)&&c.role==="owner"){
+    acts.append(infoAction(ICONS.trash,"Удалить "+(c.type==="channel"?"канал":"группу")+" для всех",()=>deleteChatForEveryone(c),true));
+  }else if(["group","channel"].includes(c.type)){
+    acts.append(infoAction(ICONS.block,"Выйти из "+(c.type==="channel"?"канала":"группы"),()=>leaveChat(c),true));
+  }
   if (["group","channel"].includes(c.type)) acts.append(infoAction(ICONS.info,c.type==="channel"?"Подписчики":"Участники",()=>{currentContentTab="members";const tabs=$("chatContentTabs");if(tabs){tabs.querySelectorAll("[data-content-tab]").forEach(b=>b.classList.toggle("active",b.dataset.contentTab==="members"));}showProfileContentTab(c,"members");}));
   acts.append(infoAction(ICONS.pinI, c.pinned ? "Открепить чат" : "Закрепить чат", () => setChatFlag(c, "pinned", !c.pinned)));
   acts.append(infoAction(ICONS.archI, c.archived ? "Вернуть из архива" : "В архив", () => setChatFlag(c, "archived", !c.archived)));
