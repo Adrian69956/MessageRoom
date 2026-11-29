@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MessageRoom</title>
-  <link rel="stylesheet" href="style.css?v=20261129-attach-polls-1">
+  <link rel="stylesheet" href="style.css?v=20261129-poll-fix-2">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg?v=20261129-mr-logo-1">
   <link rel="apple-touch-icon" href="icon.svg?v=20261129-mr-logo-1">
@@ -392,6 +392,7 @@
         <div class="emoji-panel" id="emojiPanel"></div>
         <section class="gif-sticker-panel" id="gifStickerPanel" aria-label="GIF и стикеры" hidden><div class="gif-sticker-head"><strong>GIF и стикеры</strong><button type="button" id="gifStickerClose" aria-label="Закрыть">×</button></div><nav class="gif-sticker-tabs"><button type="button" class="active" data-gs-tab="stickers">Стикеры</button><button type="button" data-gs-tab="gif">GIF по ссылке</button></nav><div id="stickerGrid" class="sticker-grid"></div><div id="gifLinkPane" class="gif-link-pane" hidden><p>Вставь прямую ссылку на GIF из Tenor или GIPHY — анимация появится прямо в чате.</p><input id="gifUrlInput" type="url" placeholder="https://media.tenor.com/.../tenor.gif"><button type="button" id="gifSendBtn" class="save-btn">Отправить GIF</button><a href="https://tenor.com/" target="_blank" rel="noopener noreferrer">Найти GIF в Tenor</a><a href="https://giphy.com/" target="_blank" rel="noopener noreferrer">Найти GIF в GIPHY</a></div></section>
 <div class="poll-modal-backdrop" id="pollModal" hidden><section class="poll-modal" role="dialog" aria-modal="true" aria-labelledby="pollModalTitle"><header><strong id="pollModalTitle">Создать опрос</strong><button type="button" id="pollClose" aria-label="Закрыть">×</button></header><label class="poll-field">Вопрос<input id="pollQuestion" maxlength="180" placeholder="Задайте вопрос"></label><div class="poll-options-editor" id="pollOptionsEditor"><input class="poll-option-input" maxlength="90" placeholder="Вариант 1"><input class="poll-option-input" maxlength="90" placeholder="Вариант 2"></div><button type="button" class="poll-add-option" id="pollAddOption">＋ Добавить вариант</button><label class="poll-setting"><input type="checkbox" id="pollMultiple"> Несколько вариантов ответа</label><label class="poll-setting"><input type="checkbox" id="pollAnonymous" checked> Анонимный опрос</label><footer><button type="button" class="save-btn" id="pollCreate">Создать опрос</button></footer></section></div>
+<div class="poll-stats-backdrop" id="pollStatsModal" hidden><section class="poll-stats-modal" role="dialog" aria-modal="true" aria-labelledby="pollStatsTitle"><header><div><strong id="pollStatsTitle">Результаты опроса</strong><small id="pollStatsSubtitle"></small></div><button type="button" id="pollStatsClose" aria-label="Закрыть">×</button></header><div id="pollStatsContent"></div></section></div>
         <div class="rec-bar" id="recBar">
           <span class="rec-dot"></span>
           <span class="rec-time" id="recTime">0:00</span>
