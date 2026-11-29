@@ -1478,3 +1478,10 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .story-ring{box-sizing:border-box;width:66px;height:66px;padding:3px;border-radius:50%;display:grid;place-items:center;overflow:hidden}
 .story-ring .story-avatar{box-sizing:border-box;width:60px;height:60px;border-radius:50%;overflow:hidden}
 .story-ring .story-avatar>.avatar{width:56px;height:56px;border-radius:50%;overflow:hidden}
+
+
+/* Feed post formatting toolbar */
+.feed-format-tools{display:flex;align-items:center;gap:5px;padding:4px 0 7px}
+.feed-format-tools button{width:34px;height:32px;border:1px solid var(--border);border-radius:9px;background:var(--bg-2);color:var(--text);font-size:15px;cursor:pointer}
+.feed-format-tools button:hover{border-color:var(--accent);background:var(--grad-soft)}
+.post-text .formatted-quote{white-space:pre-wrap}
