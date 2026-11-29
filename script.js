@@ -1259,9 +1259,10 @@ renderEmojiCategories("recent");
 $("emojiBtn").addEventListener("click",e=>{e.stopPropagation();if(window.matchMedia&&window.matchMedia("(max-width: 768px)").matches)input.blur();emojiPanel.classList.toggle("show");if(emojiPanel.classList.contains("show"))renderEmojiCategories(activeEmojiCategory);});
 
 async function deleteMessage(m) {
-  if (!confirm("Удалить сообщение у всех?")) return;
-  const { error } = await sb.from("messages").delete().eq("id", m.id);
-  if (error) { toast("Не удалось удалить: " + error.message); return; }
+  if (!m || !confirm("Удалить сообщение у всех?")) return;
+  const { data, error } = await sb.rpc("delete_chat_message", { p_message_id: m.id });
+  if (error) { toast("Не удалось удалить сообщение: " + error.message); return; }
+  if (data !== true) { toast("Сообщение не удалено: нет прав или оно уже удалено"); return; }
   removeMessage(m.id);
 }
 
@@ -1594,9 +1595,55 @@ function showCtx(x, y, items) {
   menuShownAt = Date.now();
 }
 function closeMenus() { ctxMenu.style.display = "none"; mainMenu.classList.remove("open"); }
-async function toggleMessageReaction(m,emoji){const c=currentChat();if(!c||!m)return;const mine=(c.reactions||[]).find(r=>r.message_id===m.id&&r.user_id===me.id);let result;if(mine&&mine.emoji===emoji)result=await sb.from("message_reactions").delete().eq("message_id",m.id).eq("user_id",me.id);else if(mine)result=await sb.from("message_reactions").update({emoji}).eq("message_id",m.id).eq("user_id",me.id);else result=await sb.from("message_reactions").insert({message_id:m.id,user_id:me.id,emoji});if(result.error){toast("Не удалось поставить реакцию: "+result.error.message);return;}const q=await sb.from("message_reactions").select("message_id,user_id,emoji").in("message_id",c.messages.map(x=>x.id));c.reactions=q.data||[];renderMessages();}
-function messageMenu(x,y,id){const c=currentChat(),m=c&&c.messages.find(k=>k.id===id);if(!m)return;const mine=m.sender_id===me.id;const staff=!!(window.appStatus&&(window.appStatus.is_owner||window.appStatus.is_admin_role||window.appStatus.is_moderator));showCtx(x,y,[canWrite(c)&&{label:"Ответить",icon:ICONS.reply,action:()=>startReply(m)},{label:"Копировать текст",icon:ICONS.copy,action:()=>copyText(m.text||"", "Текст скопирован")},mine&&canWrite(c)&&m.text&&{label:"Изменить",icon:ICONS.edit,action:()=>startEdit(m)},(mine||staff)&&{label:mine?"Удалить у всех":"Удалить сообщение (модерация)",icon:ICONS.trash,danger:true,action:()=>deleteMessage(m)}]);
- const bar=el("div","message-reaction-toolbar");["❤️","👍","🔥","😂","😮"].forEach(emoji=>{const b=el("button","message-reaction-choice",emoji);b.type="button";b.addEventListener("click",()=>{closeMenus();toggleMessageReaction(m,emoji);});bar.append(b);});const more=el("button","message-reaction-more","➜");more.type="button";more.title="Все доступные реакции";more.addEventListener("click",e=>{e.stopPropagation();let picker=bar.querySelector(".message-emoji-picker");if(picker){picker.remove();return;}picker=el("div","message-emoji-picker");Array.from(EMOJI.matchAll(/\p{Extended_Pictographic}\uFE0F?/gu)).forEach(([emoji])=>{const b=el("button","",emoji);b.type="button";b.addEventListener("click",()=>{closeMenus();toggleMessageReaction(m,emoji);});picker.append(b);});bar.append(picker);});bar.append(more);ctxMenu.prepend(bar);ctxMenu.style.left=Math.max(8,Math.min(x,window.innerWidth-ctxMenu.offsetWidth-8))+"px";ctxMenu.style.top=Math.max(8,Math.min(y,window.innerHeight-ctxMenu.offsetHeight-8))+"px";}
+async function toggleMessageReaction(m,emoji){
+  const c=currentChat();if(!c||!m)return;
+  const mine=(c.reactions||[]).find(r=>r.message_id===m.id&&r.user_id===me.id);
+  let result;
+  if(mine&&mine.emoji===emoji){
+    result=await sb.from("message_reactions").delete().eq("message_id",m.id).eq("user_id",me.id);
+  }else{
+    const allowed=Array.isArray(c.allowedReactions)?c.allowedReactions:[];
+    if(!c.reactionsEnabled||!allowed.includes(emoji)){toast("Эта реакция не разрешена администратором");return;}
+    if(mine)result=await sb.from("message_reactions").update({emoji}).eq("message_id",m.id).eq("user_id",me.id);
+    else result=await sb.from("message_reactions").insert({message_id:m.id,user_id:me.id,emoji});
+  }
+  if(result.error){toast("Не удалось поставить реакцию: "+result.error.message);return;}
+  const q=await sb.from("message_reactions").select("message_id,user_id,emoji").in("message_id",c.messages.map(x=>x.id));
+  c.reactions=q.data||[];renderMessages();
+}
+function messageMenu(x,y,id){
+  const c=currentChat(),m=c&&c.messages.find(k=>k.id===id);if(!m)return;
+  const mine=m.sender_id===me.id;
+  const staff=!!(window.appStatus&&(window.appStatus.is_owner||window.appStatus.is_admin_role||window.appStatus.is_moderator));
+  showCtx(x,y,[
+    canWrite(c)&&{label:"Ответить",icon:ICONS.reply,action:()=>startReply(m)},
+    {label:"Копировать текст",icon:ICONS.copy,action:()=>copyText(m.text||"","Текст скопирован")},
+    mine&&canWrite(c)&&m.text&&{label:"Изменить",icon:ICONS.edit,action:()=>startEdit(m)},
+    (mine||staff)&&{label:mine?"Удалить у всех":"Удалить сообщение (модерация)",icon:ICONS.trash,danger:true,action:()=>deleteMessage(m)}
+  ]);
+  const allowed=Array.isArray(c.allowedReactions)?c.allowedReactions:[];
+  if(c.reactionsEnabled&&allowed.length){
+    const bar=el("div","message-reaction-toolbar");
+    allowed.slice(0,5).forEach(emoji=>{
+      const b=el("button","message-reaction-choice",emoji);b.type="button";
+      b.addEventListener("click",()=>{closeMenus();toggleMessageReaction(m,emoji);});bar.append(b);
+    });
+    if(allowed.length>5){
+      const more=el("button","message-reaction-more","➜");more.type="button";more.title="Все разрешённые реакции";
+      more.addEventListener("click",e=>{
+        e.stopPropagation();let picker=bar.querySelector(".message-emoji-picker");
+        if(picker){picker.remove();return;}
+        picker=el("div","message-emoji-picker");
+        allowed.slice(5).forEach(emoji=>{const b=el("button","",emoji);b.type="button";b.addEventListener("click",()=>{closeMenus();toggleMessageReaction(m,emoji);});picker.append(b);});
+        bar.append(picker);
+      });
+      bar.append(more);
+    }
+    ctxMenu.prepend(bar);
+    ctxMenu.style.left=Math.max(8,Math.min(x,window.innerWidth-ctxMenu.offsetWidth-8))+"px";
+    ctxMenu.style.top=Math.max(8,Math.min(y,window.innerHeight-ctxMenu.offsetHeight-8))+"px";
+  }
+}
 
 function chatMenuFor(x, y, c) {
   showCtx(x, y, [
