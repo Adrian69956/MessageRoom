@@ -1933,7 +1933,7 @@ async function fillAccount() {
   $("bioCount").textContent = String(200 - setBio.value.length);
   note("setMsg", ""); note("extraMsg", ""); note("emailMsg", ""); note("passMsg", "");
   $("setPass").value = ""; $("setPass2").value = ""; $("setNewEmail").value = "";
-  $("setCity").value = ""; $("setBirthday").value = ""; $("setLinkSite").value = ""; $("setLinkTg").value = "";
+  $("setCity").value = ""; $("setBirthday").value = ""; $("setLinkSite").value = "";
   $("setShowExtra").checked = p.show_extra !== false;
   // Город, дата рождения и ссылки приходят отдельной функцией (с учётом приватности)
   const { data } = await sb.rpc("get_profile_extra", { ids: [me.id] });
@@ -1943,7 +1943,7 @@ async function fillAccount() {
     $("setBirthday").value = extra.birthday || "";
     const links = extra.links || {};
     $("setLinkSite").value = links.site || "";
-    $("setLinkTg").value = links.tg || "";
+    
   }
 }
 setBio.addEventListener("input", () => { $("bioCount").textContent = String(200 - setBio.value.length); });
@@ -1966,7 +1966,7 @@ $("saveExtra").addEventListener("click", async () => {
   const city = $("setCity").value.trim();
   const birthday = $("setBirthday").value || null;
   const site = $("setLinkSite").value.trim();
-  const tg = $("setLinkTg").value.trim();
+  const tg = "";
   if (site && !/^https?:\/\/.+/i.test(site)) { note("extraMsg", "Сайт должен начинаться с http:// или https://", true); return; }
   const links = {};
   if (site) links.site = site;
@@ -2783,7 +2783,7 @@ if (postSendButton) postSendButton.addEventListener("click", publishPost);
 const callChannels = new Map();
 let activeCall = null;
 let callUi = null;
-const CALL_ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
+const CALL_ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }];
 
 function callRandomId() {
   return (crypto && crypto.randomUUID) ? crypto.randomUUID() : "call-" + Date.now() + "-" + Math.random().toString(36).slice(2);
