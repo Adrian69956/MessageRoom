@@ -291,6 +291,7 @@ async function loadAll() {
   sortChats();
   if (currentId && !currentChat()) closeChat();
   syncTypingChannels();
+  syncCallChannels();
   renderAll();
 }
 async function loadProfiles(ids) {
@@ -493,6 +494,11 @@ function renderHeader() {
   const st = chatStatus(c);
   headStatus.textContent = st.text;
   headStatus.className = "status" + (st.online ? " online" : "");
+  const callAudioButton = $("callAudioButton");
+  const callVideoButton = $("callVideoButton");
+  const canCall = c.type === "private" && !isBlockedChat(c) && !!otherUserId(c);
+  if (callAudioButton) callAudioButton.hidden = !canCall;
+  if (callVideoButton) callVideoButton.hidden = !canCall;
   const writable = canWrite(c);
   composer.style.display = writable ? "flex" : "none";
   readonlyBar.style.display = writable ? "none" : "flex";
@@ -2771,3 +2777,330 @@ const postMediaInput = $("postMediaFile");
 if (postMediaInput) postMediaInput.addEventListener("change", async () => { const f = postMediaInput.files[0]; if (!f) return; const err = await validateMediaFile(f, true); if (err) { toast(err); postMediaInput.value = ""; return; } const name = $("postMediaName"); if (name) name.textContent = f.name; });
 const postSendButton = $("postSend");
 if (postSendButton) postSendButton.addEventListener("click", publishPost);
+
+
+// ===================== Аудио- и видеозвонки =====================
+const callChannels = new Map();
+let activeCall = null;
+let callUi = null;
+const CALL_ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }];
+
+function callRandomId() {
+  return (crypto && crypto.randomUUID) ? crypto.randomUUID() : "call-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+}
+function callChatName(chatId) {
+  const chat = chats.find(item => item.id === chatId);
+  return chat ? chatTitle(chat) : "Собеседник";
+}
+function initCallUI() {
+  const header = $("chatHeader");
+  const infoButton = $("headInfoBtn");
+  if (!header || !infoButton || $("callAudioButton")) return;
+  const makeHeaderButton = (id, title, symbol) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.id = id;
+    button.className = "icon-btn call-header-btn";
+    button.title = title;
+    button.setAttribute("aria-label", title);
+    button.innerHTML = symbol;
+    button.addEventListener("click", event => {
+      event.preventDefault();
+      event.stopPropagation();
+      startCall(id === "callVideoButton" ? "video" : "audio");
+    });
+    return button;
+  };
+  const audio = makeHeaderButton("callAudioButton", "Аудиозвонок", '<svg class="ic" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 11.2 19a19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 2.8a2 2 0 0 1-.6 1.8L7.2 10a16 16 0 0 0 6.8 6.8l1.7-1.8a2 2 0 0 1 1.8-.6l2.8.5a2 2 0 0 1 1.7 2Z"/></svg>');
+  const video = makeHeaderButton("callVideoButton", "Видеозвонок", '<svg class="ic" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg>');
+  header.insertBefore(audio, infoButton);
+  header.insertBefore(video, infoButton);
+
+  const modal = document.createElement("div");
+  modal.id = "callOverlay";
+  modal.className = "call-overlay";
+  modal.hidden = true;
+  modal.innerHTML = `
+    <section class="call-panel" role="dialog" aria-modal="true" aria-labelledby="callTitle">
+      <div class="call-panel-top"><span class="call-live-dot"></span><span id="callStatus">Подключение…</span><button type="button" id="callClose" class="call-close" aria-label="Закрыть">×</button></div>
+      <h2 id="callTitle">Звонок</h2>
+      <div class="call-video-stage">
+        <video id="callRemoteVideo" autoplay playsinline></video>
+        <video id="callLocalVideo" autoplay playsinline muted></video>
+        <audio id="callRemoteAudio" autoplay></audio>
+        <div id="callAvatar" class="call-avatar">☎</div>
+      </div>
+      <div class="call-controls">
+        <button type="button" id="callAccept" class="call-control accept" hidden>Принять</button>
+        <button type="button" id="callDecline" class="call-control danger" hidden>Отклонить</button>
+        <button type="button" id="callMic" class="call-control" hidden>🎙 Выкл. микрофон</button>
+        <button type="button" id="callCamera" class="call-control" hidden>📷 Выкл. камеру</button>
+        <button type="button" id="callFlip" class="call-control" hidden>↻ Камера</button>
+        <button type="button" id="callHangup" class="call-control danger" hidden>Завершить</button>
+      </div>
+    </section>`;
+  document.body.append(modal);
+  callUi = {
+    overlay: modal, status: $("callStatus"), title: $("callTitle"), avatar: $("callAvatar"),
+    remoteVideo: $("callRemoteVideo"), localVideo: $("callLocalVideo"), remoteAudio: $("callRemoteAudio"),
+    accept: $("callAccept"), decline: $("callDecline"), mic: $("callMic"), camera: $("callCamera"),
+    flip: $("callFlip"), hangup: $("callHangup")
+  };
+  $("callAccept").addEventListener("click", acceptIncomingCall);
+  $("callDecline").addEventListener("click", () => endCall(true, "reject"));
+  $("callHangup").addEventListener("click", () => endCall(true, "hangup"));
+  $("callClose").addEventListener("click", () => {
+    if (activeCall) endCall(true, "hangup");
+    else hideCallUI();
+  });
+  $("callMic").addEventListener("click", toggleCallMic);
+  $("callCamera").addEventListener("click", toggleCallCamera);
+  $("callFlip").addEventListener("click", flipCallCamera);
+}
+function showCallUI(status, incoming) {
+  if (!callUi) initCallUI();
+  if (!callUi) return;
+  callUi.overlay.hidden = false;
+  callUi.status.textContent = status;
+  callUi.title.textContent = activeCall ? callChatName(activeCall.chatId) : "Звонок";
+  const videoCall = activeCall && activeCall.kind === "video";
+  callUi.remoteVideo.style.display = videoCall ? "block" : "none";
+  callUi.localVideo.style.display = videoCall ? "block" : "none";
+  callUi.remoteAudio.style.display = videoCall ? "none" : "block";
+  callUi.avatar.style.display = videoCall ? "none" : "grid";
+  callUi.accept.hidden = !incoming;
+  callUi.decline.hidden = !incoming;
+  callUi.mic.hidden = incoming || !activeCall || !activeCall.localStream;
+  callUi.camera.hidden = incoming || !videoCall || !activeCall || !activeCall.localStream;
+  callUi.flip.hidden = incoming || !videoCall || !activeCall || !activeCall.localStream;
+  callUi.hangup.hidden = incoming;
+}
+function hideCallUI() {
+  if (!callUi) return;
+  callUi.overlay.hidden = true;
+  callUi.remoteVideo.srcObject = null;
+  callUi.localVideo.srcObject = null;
+  callUi.remoteAudio.srcObject = null;
+}
+function setCallStatus(value) {
+  if (callUi) callUi.status.textContent = value;
+}
+async function ensureCallChannel(chatId) {
+  if (callChannels.has(chatId)) return callChannels.get(chatId).ready;
+  const entry = { channel: null, ready: null };
+  const topic = "call:" + chatId;
+  entry.channel = sb.channel(topic, { config: { private: true } });
+  entry.channel.on("broadcast", { event: "signal" }, ({ payload }) => {
+    if (payload && payload.to === me?.id) handleCallSignal(chatId, payload).catch(error => {
+      console.error("Call signal error:", error);
+      toast("Ошибка обработки звонка");
+    });
+  });
+  entry.ready = new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error("Не удалось подключиться к каналу звонка")), 12000);
+    entry.channel.subscribe(status => {
+      if (status === "SUBSCRIBED") { clearTimeout(timeout); resolve(entry.channel); }
+      else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        clearTimeout(timeout);
+        reject(new Error("Канал звонка недоступен: " + status));
+      }
+    });
+  });
+  callChannels.set(chatId, entry);
+  try { await entry.ready; return entry.channel; }
+  catch (error) { callChannels.delete(chatId); try { await sb.removeChannel(entry.channel); } catch (_) {} throw error; }
+}
+async function syncCallChannels() {
+  if (!me) return;
+  const allowed = new Set(chats.filter(chat => chat.type === "private").map(chat => chat.id));
+  for (const [chatId, entry] of callChannels) {
+    if (!allowed.has(chatId)) {
+      callChannels.delete(chatId);
+      sb.removeChannel(entry.channel).catch(() => {});
+    }
+  }
+  for (const chatId of allowed) ensureCallChannel(chatId).catch(error => console.warn("Call channel unavailable:", error.message));
+}
+async function sendCallSignal(call, type, extra) {
+  const entry = callChannels.get(call.chatId);
+  if (!entry) throw new Error("Канал звонка не подключён");
+  await entry.ready;
+  const result = await entry.channel.send({
+    type: "broadcast", event: "signal",
+    payload: Object.assign({ type, callId: call.id, from: me.id, to: call.remoteId }, extra || {})
+  });
+  if (result !== "ok") throw new Error("Не удалось отправить сигнал звонка");
+}
+async function acquireCallMedia(kind, facingMode) {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    throw new Error("Браузер не поддерживает звонки. Откройте сайт по HTTPS.");
+  }
+  return navigator.mediaDevices.getUserMedia({
+    audio: true,
+    video: kind === "video" ? { facingMode: facingMode || "user", width: { ideal: 1280 }, height: { ideal: 720 } } : false
+  });
+}
+function createCallPeer(call) {
+  const pc = new RTCPeerConnection({ iceServers: CALL_ICE_SERVERS });
+  call.peer = pc;
+  call.remoteStream = new MediaStream();
+  pc.onicecandidate = event => {
+    if (event.candidate && activeCall === call) {
+      sendCallSignal(call, "candidate", { candidate: event.candidate.toJSON() }).catch(error => console.warn("ICE send failed:", error));
+    }
+  };
+  pc.ontrack = event => {
+    const tracks = event.streams && event.streams[0] ? event.streams[0].getTracks() : [event.track];
+    tracks.forEach(track => {
+      if (!call.remoteStream.getTracks().some(existing => existing.id === track.id)) call.remoteStream.addTrack(track);
+    });
+    if (callUi) {
+      if (call.kind === "video") callUi.remoteVideo.srcObject = call.remoteStream;
+      else callUi.remoteAudio.srcObject = call.remoteStream;
+    }
+  };
+  pc.onconnectionstatechange = () => {
+    if (activeCall !== call) return;
+    if (pc.connectionState === "connected") setCallStatus("На связи");
+    else if (pc.connectionState === "connecting") setCallStatus("Соединение…");
+    else if (pc.connectionState === "failed") { toast("Не удалось установить соединение. Попробуйте ещё раз."); endCall(false); }
+  };
+  call.localStream.getTracks().forEach(track => pc.addTrack(track, call.localStream));
+  return pc;
+}
+async function startCall(kind) {
+  const chat = currentChat();
+  if (!chat || chat.type !== "private" || isBlockedChat(chat)) return;
+  if (activeCall) { toast("Сначала завершите текущий звонок"); return; }
+  const remoteId = otherUserId(chat);
+  activeCall = { id: callRandomId(), chatId: chat.id, remoteId, kind, role: "caller", localStream: null, remoteStream: null, peer: null, pendingCandidates: [], facingMode: "user" };
+  showCallUI("Подготовка звонка…", false);
+  try {
+    await ensureCallChannel(chat.id);
+    activeCall.localStream = await acquireCallMedia(kind, "user");
+    if (activeCall !== activeCall) return;
+    if (kind === "video") callUi.localVideo.srcObject = activeCall.localStream;
+    createCallPeer(activeCall);
+    const offer = await activeCall.peer.createOffer();
+    await activeCall.peer.setLocalDescription(offer);
+    await sendCallSignal(activeCall, "offer", { description: activeCall.peer.localDescription.toJSON(), kind });
+    setCallStatus("Вызов…");
+    const callId = activeCall.id;
+    activeCall.timeout = setTimeout(() => { if (activeCall && activeCall.id === callId) { toast("Нет ответа"); endCall(false); } }, 60000);
+    showCallUI("Вызов…", false);
+  } catch (error) {
+    console.error("Could not start call:", error);
+    toast(error.message || "Не удалось начать звонок");
+    endCall(false);
+  }
+}
+async function handleCallSignal(chatId, signal) {
+  if (!signal || signal.from === me?.id) return;
+  if (signal.type === "offer") {
+    if (activeCall) {
+      const busy = { id: signal.callId, chatId, remoteId: signal.from };
+      try { await sendCallSignal(busy, "reject", { reason: "busy" }); } catch (_) {}
+      return;
+    }
+    const chat = chats.find(item => item.id === chatId);
+    if (!chat || chat.type !== "private") return;
+    activeCall = { id: signal.callId, chatId, remoteId: signal.from, kind: signal.kind === "video" ? "video" : "audio", role: "callee", offer: signal.description, localStream: null, remoteStream: null, peer: null, pendingCandidates: [], facingMode: "user" };
+    showCallUI("Входящий " + (activeCall.kind === "video" ? "видеозвонок" : "аудиозвонок"), true);
+    return;
+  }
+  const call = activeCall;
+  if (!call || call.id !== signal.callId || call.chatId !== chatId || call.remoteId !== signal.from) return;
+  if (signal.type === "answer" && call.role === "caller" && call.peer) {
+    await call.peer.setRemoteDescription(new RTCSessionDescription(signal.description));
+    await flushCallCandidates(call);
+    setCallStatus("Соединение…");
+  } else if (signal.type === "candidate") {
+    const candidate = new RTCIceCandidate(signal.candidate);
+    if (call.peer && call.peer.remoteDescription) await call.peer.addIceCandidate(candidate);
+    else call.pendingCandidates.push(candidate);
+  } else if (signal.type === "reject") {
+    toast(signal.reason === "busy" ? "Собеседник сейчас занят" : "Звонок отклонён");
+    endCall(false);
+  } else if (signal.type === "hangup") {
+    setCallStatus("Звонок завершён");
+    endCall(false);
+  }
+}
+async function flushCallCandidates(call) {
+  if (!call.peer || !call.peer.remoteDescription) return;
+  const pending = call.pendingCandidates.splice(0);
+  for (const candidate of pending) await call.peer.addIceCandidate(candidate);
+}
+async function acceptIncomingCall() {
+  const call = activeCall;
+  if (!call || call.role !== "callee") return;
+  callUi.accept.disabled = true;
+  try {
+    call.localStream = await acquireCallMedia(call.kind, "user");
+    if (call.kind === "video") callUi.localVideo.srcObject = call.localStream;
+    createCallPeer(call);
+    await call.peer.setRemoteDescription(new RTCSessionDescription(call.offer));
+    await flushCallCandidates(call);
+    const answer = await call.peer.createAnswer();
+    await call.peer.setLocalDescription(answer);
+    await sendCallSignal(call, "answer", { description: call.peer.localDescription.toJSON() });
+    showCallUI("Соединение…", false);
+  } catch (error) {
+    console.error("Could not accept call:", error);
+    toast(error.message || "Не удалось принять звонок");
+    endCall(true, "reject");
+  } finally {
+    if (callUi) callUi.accept.disabled = false;
+  }
+}
+async function endCall(notify, signalType) {
+  const call = activeCall;
+  if (!call) { hideCallUI(); return; }
+  activeCall = null;
+  clearTimeout(call.timeout);
+  if (notify && signalType) {
+    try { await sendCallSignal(call, signalType); } catch (error) { console.warn("Could not notify call peer:", error); }
+  }
+  if (call.peer) {
+    call.peer.ontrack = null;
+    call.peer.onicecandidate = null;
+    call.peer.close();
+  }
+  if (call.localStream) call.localStream.getTracks().forEach(track => track.stop());
+  if (call.remoteStream) call.remoteStream.getTracks().forEach(track => track.stop());
+  hideCallUI();
+}
+function toggleCallMic() {
+  if (!activeCall || !activeCall.localStream) return;
+  const track = activeCall.localStream.getAudioTracks()[0];
+  if (!track) return;
+  track.enabled = !track.enabled;
+  callUi.mic.textContent = track.enabled ? "🎙 Выкл. микрофон" : "🔇 Вкл. микрофон";
+}
+function toggleCallCamera() {
+  if (!activeCall || !activeCall.localStream) return;
+  const track = activeCall.localStream.getVideoTracks()[0];
+  if (!track) return;
+  track.enabled = !track.enabled;
+  callUi.camera.textContent = track.enabled ? "📷 Выкл. камеру" : "📷 Вкл. камеру";
+}
+async function flipCallCamera() {
+  const call = activeCall;
+  if (!call || call.kind !== "video" || !call.localStream) return;
+  try {
+    const nextMode = call.facingMode === "user" ? "environment" : "user";
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: nextMode } }, audio: false });
+    const nextTrack = stream.getVideoTracks()[0];
+    const sender = call.peer.getSenders().find(item => item.track && item.track.kind === "video");
+    if (sender) await sender.replaceTrack(nextTrack);
+    const oldTrack = call.localStream.getVideoTracks()[0];
+    if (oldTrack) { call.localStream.removeTrack(oldTrack); oldTrack.stop(); }
+    call.localStream.addTrack(nextTrack);
+    call.facingMode = nextMode;
+    callUi.localVideo.srcObject = call.localStream;
+  } catch (error) {
+    toast("Не удалось переключить камеру");
+  }
+}
+
+initCallUI();
