@@ -1274,3 +1274,10 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 
 /* Message reactions and long-press action toolbar */
 .message-reactions{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0 0 4px}.message-reaction{border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:3px 8px;font-size:12px;cursor:pointer;color:var(--text)}.message-reaction.mine-reaction{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--panel))}.message-reaction-toolbar{display:flex;align-items:center;gap:3px;padding:5px;margin:-4px -4px 6px;border-bottom:1px solid var(--line);position:relative}.message-reaction-choice,.message-reaction-more{border:0;background:transparent;border-radius:9px;padding:6px;font-size:20px;cursor:pointer}.message-reaction-choice:hover,.message-reaction-more:hover{background:var(--hover)}.message-reaction-more{font-size:19px;color:var(--muted)}.message-emoji-picker{position:absolute;z-index:10001;right:0;top:calc(100% + 5px);width:min(310px,80vw);max-height:230px;overflow:auto;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px #0002}.message-emoji-picker button{border:0;background:transparent;border-radius:6px;padding:5px;font-size:19px;cursor:pointer}.message-emoji-picker button:hover{background:var(--hover)}
+
+/* Per-chat display preferences and settings clarity */
+.chat-settings-note{margin:8px 2px 2px;padding:11px 13px;border-radius:11px;background:color-mix(in srgb,var(--accent) 8%,var(--input-bg));color:var(--text-muted);font-size:12px;line-height:1.5}
+.chat-settings-dialog .cs-section-title{margin:23px 0 9px;padding:11px 2px 7px;border-bottom:1px solid var(--border);font-size:12px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:var(--accent)}
+.messages.chat-compact-mode .message{margin-top:5px;margin-bottom:5px}
+.messages.chat-compact-mode .message-bubble{padding-top:7px;padding-bottom:7px}
+.messages.chat-compact-mode .message-text{line-height:1.35}
