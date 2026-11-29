@@ -1602,3 +1602,6 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .call-history-icon:empty{display:none}
 .call-history-card .call-history-icon{line-height:1}
 @media(max-width:768px){.call-mini{top:calc(8px + env(safe-area-inset-top));bottom:auto}.call-mini.speaking{border-color:#22c55e;box-shadow:0 0 0 4px #22c55e,0 0 22px #22c55e88}}
+
+.call-history-icon.cancelled{background:#d94353}
+.call-mini-avatar{overflow:hidden}.call-mini-avatar img{width:100%;height:100%;object-fit:cover;border-radius:50%}
