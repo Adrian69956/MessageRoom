@@ -254,16 +254,19 @@
 
   document.getElementById("supportFeedReportsBtn").addEventListener("click", () => {
     if (!canSeeQueue()) return;
-    queue.classList.add("open");
+    const layout = document.querySelector("#supportStaffView .support-staff-layout");
+    if (layout) layout.style.display = "none";
+    queue.style.display = "block";
+    document.getElementById("supportFeedReportsBtn").classList.add("active");
     subscribe();
     loadQueue();
   });
   document.getElementById("reportQueueClose").addEventListener("click", () => {
-    queue.classList.remove("open");
+    queue.style.display = "none";
+    const layout = document.querySelector("#supportStaffView .support-staff-layout");
+    if (layout) layout.style.removeProperty("display");
+    document.getElementById("supportFeedReportsBtn").classList.remove("active");
     unsubscribe();
-  });
-  queue.addEventListener("click", (event) => {
-    if (event.target === queue) { queue.classList.remove("open"); unsubscribe(); }
   });
   document.querySelectorAll("[data-report-filter]").forEach((button) => {
     button.addEventListener("click", () => {
