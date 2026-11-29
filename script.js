@@ -1217,7 +1217,7 @@ function renderEmojiCategories(selected){
   emojiCategoryContent.append(grid);
 }
 renderEmojiCategories("recent");
-$("emojiBtn").addEventListener("click",e=>{e.stopPropagation();emojiPanel.classList.toggle("show");if(emojiPanel.classList.contains("show"))renderEmojiCategories(activeEmojiCategory);});
+$("emojiBtn").addEventListener("click",e=>{e.stopPropagation();if(window.matchMedia&&window.matchMedia("(max-width: 768px)").matches)input.blur();emojiPanel.classList.toggle("show");if(emojiPanel.classList.contains("show"))renderEmojiCategories(activeEmojiCategory);});
 
 async function deleteMessage(m) {
   if (!confirm("Удалить сообщение у всех?")) return;
