@@ -1418,3 +1418,10 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
  .creator-actions{grid-template-columns:1fr}
  .creator-actions button{padding:14px}
 }
+
+
+/* Feed reports are a first-class category tab in the staff inbox */
+#supportFeedReportsBtn{width:auto;flex:0 0 auto;margin:0 0 0 2px;padding:7px 14px;border:1px solid var(--border);border-radius:20px;background:var(--bg-2);color:var(--text);font:inherit;font-weight:600;cursor:pointer}
+#supportFeedReportsBtn:hover{border-color:var(--accent);color:var(--accent)}
+#supportFeedReportsBtn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+@media(max-width:650px){.support-category-tabs{padding-bottom:5px;scrollbar-width:thin}.support-category-tabs button{flex:0 0 auto}}
