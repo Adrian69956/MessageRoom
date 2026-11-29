@@ -1205,17 +1205,42 @@ const emojiInsert=e=>{const pos=input.selectionStart||input.value.length;input.v
 emojiPanel.innerHTML='<div class="emoji-category-bar" id="emojiCategoryBar"></div><div class="emoji-category-content" id="emojiCategoryContent"></div>';
 const emojiCategoryBar=emojiPanel.querySelector("#emojiCategoryBar"),emojiCategoryContent=emojiPanel.querySelector("#emojiCategoryContent");
 function renderEmojiCategories(selected){
-  activeEmojiCategory=selected||activeEmojiCategory;
+  if(selected) activeEmojiCategory=selected;
   emojiCategoryBar.innerHTML="";
-  EMOJI_CATEGORIES.forEach(cat=>{const b=el("button","emoji-category"+(cat.id==="animated"?" emoji-category-animated":"")+(cat.id===activeEmojiCategory?" active":""));b.type="button";b.textContent=cat.icon;b.title=cat.name;b.setAttribute("aria-label",cat.name);b.addEventListener("click",()=>renderEmojiCategories(cat.id));emojiCategoryBar.append(b);});
+  EMOJI_CATEGORIES.forEach(cat=>{
+    const b=el("button","emoji-category"+(cat.id==="animated"?" emoji-category-animated":"")+(cat.id===activeEmojiCategory?" active":""));
+    b.type="button";b.textContent=cat.icon;b.title=cat.name;b.setAttribute("aria-label",cat.name);
+    b.addEventListener("click",event=>{
+      event.preventDefault();event.stopPropagation();
+      const section=emojiCategoryContent.querySelector('[data-emoji-category="'+cat.id+'"]');
+      if(section) emojiCategoryContent.scrollTo({top:section.offsetTop-emojiCategoryContent.offsetTop,behavior:"smooth"});
+      activeEmojiCategory=cat.id;
+      emojiCategoryBar.querySelectorAll(".emoji-category").forEach((node,index)=>node.classList.toggle("active",EMOJI_CATEGORIES[index].id===cat.id));
+      b.scrollIntoView({block:"nearest",inline:"nearest",behavior:"smooth"});
+    });
+    emojiCategoryBar.append(b);
+  });
   emojiCategoryContent.innerHTML="";
-  const cat=EMOJI_CATEGORIES.find(x=>x.id===activeEmojiCategory)||EMOJI_CATEGORIES[0];
-  const list=cat.id==="recent"?recentEmoji:cat.items;
-  const grid=el("div","emoji-grid");
-  list.forEach(e=>{const b=el("button",cat.id==="animated"?"animated-face":"",e);b.type="button";b.addEventListener("click",()=>emojiInsert(e));grid.append(b);});
-  if(!list.length)grid.append(el("div","emoji-empty","Недавно использованные эмодзи появятся здесь"));
-  emojiCategoryContent.append(grid);
+  EMOJI_CATEGORIES.forEach(cat=>{
+    const section=el("section","emoji-category-section");
+    section.dataset.emojiCategory=cat.id;
+    const heading=el("div","emoji-category-heading",cat.name);
+    const list=cat.id==="recent"?recentEmoji:cat.items;
+    const grid=el("div","emoji-grid");
+    list.forEach(e=>{const b=el("button",cat.id==="animated"?"animated-face":"",e);b.type="button";b.setAttribute("aria-label",e);b.addEventListener("click",event=>{event.stopPropagation();emojiInsert(e);});grid.append(b);});
+    if(!list.length)grid.append(el("div","emoji-empty","Недавно использованные эмодзи появятся здесь"));
+    section.append(heading,grid);emojiCategoryContent.append(section);
+  });
 }
+emojiPanel.addEventListener("click",event=>event.stopPropagation());
+emojiCategoryContent.addEventListener("scroll",()=>{
+  const sections=[...emojiCategoryContent.querySelectorAll(".emoji-category-section")];
+  let current=sections[0];
+  for(const section of sections){if(section.offsetTop-emojiCategoryContent.offsetTop<=emojiCategoryContent.scrollTop+48)current=section;else break;}
+  if(!current)return;
+  activeEmojiCategory=current.dataset.emojiCategory;
+  emojiCategoryBar.querySelectorAll(".emoji-category").forEach((node,index)=>node.classList.toggle("active",EMOJI_CATEGORIES[index].id===activeEmojiCategory));
+},{passive:true});
 renderEmojiCategories("recent");
 $("emojiBtn").addEventListener("click",e=>{e.stopPropagation();if(window.matchMedia&&window.matchMedia("(max-width: 768px)").matches)input.blur();emojiPanel.classList.toggle("show");if(emojiPanel.classList.contains("show"))renderEmojiCategories(activeEmojiCategory);});
 
