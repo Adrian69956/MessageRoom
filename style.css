@@ -1593,3 +1593,12 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
  .call-mini.speaking{box-shadow:0 0 0 4px #22c55e,0 0 22px #22c55e88}
  .story-ring,.story-ring .story-avatar,.story-ring .story-avatar>.avatar{aspect-ratio:1/1;border-radius:50%;flex-shrink:0}
 }
+
+/* Call history rows */
+.call-history-card{display:flex;align-items:center;gap:11px;min-width:190px;padding:9px 12px;border-radius:13px;background:rgba(120,140,170,.13);border:1px solid rgba(140,160,190,.2)}
+.call-history-icon{width:34px;height:34px;flex:0 0 34px;border-radius:50%;display:grid;place-items:center;background:#238b55;color:#fff;font-size:20px;font-weight:700}
+.call-history-card:has(.call-history-icon:first-child){max-width:260px}
+.call-history-details{display:flex;flex-direction:column;gap:3px}.call-history-details b{font-size:13px;font-weight:650}.call-history-details small{font-size:12px;opacity:.72}
+.call-history-icon:empty{display:none}
+.call-history-card .call-history-icon{line-height:1}
+@media(max-width:768px){.call-mini{top:calc(8px + env(safe-area-inset-top));bottom:auto}.call-mini.speaking{border-color:#22c55e;box-shadow:0 0 0 4px #22c55e,0 0 22px #22c55e88}}
