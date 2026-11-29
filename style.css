@@ -1460,3 +1460,7 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .auth-logo{display:flex;flex-direction:column;align-items:center;gap:10px}
 .auth-logo img{display:block;width:88px;height:88px;object-fit:cover;border-radius:22px;box-shadow:0 8px 28px rgba(40,110,255,.25)}
 .auth-logo span{font:inherit}
+
+/* Official/system chat avatars use the MessageRoom MR brand icon */
+.avatar.av-system{overflow:hidden;padding:0;background:#080b35}
+.avatar.av-system .system-brand-logo{display:block;width:100%;height:100%;object-fit:cover;border-radius:inherit}
