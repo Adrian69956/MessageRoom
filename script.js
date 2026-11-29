@@ -2889,6 +2889,7 @@ async function ensureCallChannel(chatId) {
   if (callChannels.has(chatId)) return callChannels.get(chatId).ready;
   const entry = { channel: null, ready: null };
   const topic = "call:" + chatId;
+  await sb.realtime.setAuth();
   entry.channel = sb.channel(topic, { config: { private: true } });
   entry.channel.on("broadcast", { event: "signal" }, ({ payload }) => {
     if (payload && payload.to === me?.id) handleCallSignal(chatId, payload).catch(error => {
@@ -2974,19 +2975,20 @@ async function startCall(kind) {
   if (activeCall) { toast("Сначала завершите текущий звонок"); return; }
   const remoteId = otherUserId(chat);
   activeCall = { id: callRandomId(), chatId: chat.id, remoteId, kind, role: "caller", localStream: null, remoteStream: null, peer: null, pendingCandidates: [], facingMode: "user" };
+  const call = activeCall;
   showCallUI("Подготовка звонка…", false);
   try {
     await ensureCallChannel(chat.id);
     activeCall.localStream = await acquireCallMedia(kind, "user");
-    if (activeCall !== activeCall) return;
-    if (kind === "video") callUi.localVideo.srcObject = activeCall.localStream;
-    createCallPeer(activeCall);
-    const offer = await activeCall.peer.createOffer();
-    await activeCall.peer.setLocalDescription(offer);
-    await sendCallSignal(activeCall, "offer", { description: activeCall.peer.localDescription.toJSON(), kind });
+    if (activeCall !== call) { call.localStream.getTracks().forEach(track => track.stop()); return; }
+    if (kind === "video") callUi.localVideo.srcObject = call.localStream;
+    createCallPeer(call);
+    const offer = await call.peer.createOffer();
+    await call.peer.setLocalDescription(offer);
+    await sendCallSignal(call, "offer", { description: call.peer.localDescription.toJSON(), kind });
     setCallStatus("Вызов…");
-    const callId = activeCall.id;
-    activeCall.timeout = setTimeout(() => { if (activeCall && activeCall.id === callId) { toast("Нет ответа"); endCall(false); } }, 60000);
+    const callId = call.id;
+    call.timeout = setTimeout(() => { if (activeCall && activeCall.id === callId) { toast("Нет ответа"); endCall(true, "hangup"); } }, 60000);
     showCallUI("Вызов…", false);
   } catch (error) {
     console.error("Could not start call:", error);
@@ -3037,6 +3039,7 @@ async function acceptIncomingCall() {
   callUi.accept.disabled = true;
   try {
     call.localStream = await acquireCallMedia(call.kind, "user");
+    if (activeCall !== call) { call.localStream.getTracks().forEach(track => track.stop()); return; }
     if (call.kind === "video") callUi.localVideo.srcObject = call.localStream;
     createCallPeer(call);
     await call.peer.setRemoteDescription(new RTCSessionDescription(call.offer));
