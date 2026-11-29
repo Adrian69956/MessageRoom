@@ -1318,3 +1318,43 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .emoji-category{filter:grayscale(1) brightness(0);font-weight:500}
 .emoji-category.emoji-category-animated{filter:none;color:var(--accent)!important;animation:emoji-float 1.8s ease-in-out infinite}
 .emoji-category.active{filter:none}
+
+
+/* Emoji picker: MAX-like muted category icons and continuous category list */
+.emoji-category{
+  color:#9298a1!important;
+  filter:grayscale(1)!important;
+  opacity:.88;
+  font-weight:500;
+  transition:background .15s,color .15s,opacity .15s;
+}
+.emoji-category:hover,.emoji-category.active{
+  color:#737b86!important;
+  opacity:1;
+  filter:grayscale(1)!important;
+}
+.emoji-category.emoji-category-animated{
+  color:#9298a1!important;
+  filter:grayscale(1)!important;
+  animation:emoji-float 1.8s ease-in-out infinite;
+}
+.emoji-category-content{
+  overflow-y:auto;
+  overflow-x:hidden;
+  scroll-behavior:smooth;
+  scrollbar-width:thin;
+  scrollbar-color:var(--border) transparent;
+}
+.emoji-category-section{padding:2px 0 12px;scroll-margin-top:4px}
+.emoji-category-heading{
+  position:sticky;
+  top:0;
+  z-index:1;
+  padding:7px 3px 6px;
+  margin:0 0 3px;
+  background:var(--panel);
+  color:var(--text-muted);
+  font-size:11px;
+  font-weight:650;
+  letter-spacing:.2px;
+}
