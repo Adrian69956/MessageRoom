@@ -1425,3 +1425,11 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 #supportFeedReportsBtn:hover{border-color:var(--accent);color:var(--accent)}
 #supportFeedReportsBtn.active{background:var(--accent);border-color:var(--accent);color:#fff}
 @media(max-width:650px){.support-category-tabs{padding-bottom:5px;scrollbar-width:thin}.support-category-tabs button{flex:0 0 auto}}
+
+
+/* Inline publication reports inside the support inbox */
+.report-queue-inline{width:100%;max-height:68vh;overflow:auto;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--panel)}
+.report-queue-inline .settings-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.report-queue-inline .settings-head h3{margin:0;font-size:16px}
+.report-queue-inline .report-queue-list{max-height:56vh}
+@media(max-width:650px){.report-queue-inline{max-height:72vh;padding:9px}.report-queue-inline .report-queue-list{max-height:60vh}}
