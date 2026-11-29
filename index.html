@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MessageRoom</title>
-  <link rel="stylesheet" href="style.css?v=20261129-call-ui-5">
+  <link rel="stylesheet" href="style.css?v=20261129-chat-folders-1">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg?v=20261129-mr-logo-1">
   <link rel="apple-touch-icon" href="icon.svg?v=20261129-mr-logo-1">
@@ -44,6 +44,7 @@
           <button class="create-chat-visible" id="createChatVisible" type="button" title="Создать группу или канал" aria-label="Создать группу или канал"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         </div>
         <div class="stories-rail" id="storiesRail" aria-label="Истории"></div>
+        <nav class="chat-folders" id="chatFolders" aria-label="Фильтр чатов"><button type="button" class="chat-folder active" data-chat-folder="all">Все</button><button type="button" class="chat-folder" data-chat-folder="private">Личные</button><button type="button" class="chat-folder" data-chat-folder="group">Группы</button><button type="button" class="chat-folder" data-chat-folder="channel">Каналы</button><button type="button" class="chat-folder" data-chat-folder="unread">Непрочитанные</button></nav>
         <div class="chat-list" id="chatList"></div>
       </section>
 
@@ -781,7 +782,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=1795780670"></script>
   <script src="auth.js?v=20261129-password-link-1"></script>
-  <script src="script.js?v=20261129-no-telegram-profile-1"></script>
+  <script src="script.js?v=20261129-chat-folders-1"></script>
   <script src="stories.js?v=stories-9"></script>
   <script src="push.js?v=1795780670"></script>
   <script src="admin.js?v=creator-mobile-2"></script>
