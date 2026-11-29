@@ -1523,3 +1523,33 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .contacts-popup p{color:var(--text-muted);font-size:13px}
 .message-rich-wrap{display:flex;flex:1;min-width:0}
 .message-rich-input{width:100%;box-sizing:border-box}
+
+
+/* MessageRoom audio/video call interface */
+.chat-header .call-header-btn { color: var(--accent); width: 38px; height: 38px; }
+.chat-header .call-header-btn:hover { background: var(--grad-soft); }
+.call-overlay { position: fixed; inset: 0; z-index: 1200; display: flex; align-items: center; justify-content: center; padding: 18px; background: rgba(8, 14, 28, .68); backdrop-filter: blur(8px); }
+.call-overlay[hidden] { display: none !important; }
+.call-panel { width: min(520px, 100%); max-height: min(760px, 94dvh); overflow: auto; padding: 22px; border-radius: 26px; background: var(--bg); color: var(--text); box-shadow: 0 24px 90px rgba(0,0,0,.3); display: flex; flex-direction: column; gap: 16px; }
+.call-panel-top { display: flex; align-items: center; gap: 9px; color: var(--text-muted); font-size: 13px; }
+.call-live-dot { width: 9px; height: 9px; border-radius: 50%; background: #19b978; box-shadow: 0 0 0 4px rgba(25,185,120,.13); }
+.call-close { margin-left: auto; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--bg-2); color: var(--text); font-size: 23px; cursor: pointer; }
+.call-panel h2 { text-align: center; font-size: 21px; }
+.call-video-stage { position: relative; min-height: 250px; aspect-ratio: 16 / 10; border-radius: 20px; overflow: hidden; background: #111827; display: grid; place-items: center; }
+.call-video-stage video { width: 100%; height: 100%; object-fit: cover; }
+#callRemoteVideo { position: absolute; inset: 0; }
+#callLocalVideo { position: absolute; right: 12px; bottom: 12px; width: 27%; height: 31%; border: 2px solid rgba(255,255,255,.8); border-radius: 12px; background: #293244; }
+#callRemoteAudio { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.call-avatar { width: 104px; height: 104px; border-radius: 50%; place-items: center; background: var(--grad); color: white; font-size: 42px; }
+.call-controls { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px; }
+.call-control { min-height: 44px; padding: 0 16px; border: 0; border-radius: 24px; background: var(--bg-2); color: var(--text); font-weight: 600; cursor: pointer; }
+.call-control.accept { background: #17a66a; color: white; }
+.call-control.danger { background: #df4054; color: white; }
+.call-control:disabled { opacity: .6; cursor: wait; }
+@media (max-width: 560px) {
+  .chat-header { gap: 5px; padding-left: 8px; padding-right: 8px; }
+  .chat-header .call-header-btn { width: 34px; height: 34px; }
+  .chat-header .call-header-btn .ic { width: 19px; height: 19px; }
+  .call-panel { padding: 16px; border-radius: 22px; }
+  .call-video-stage { min-height: 220px; }
+}
