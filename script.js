@@ -2840,30 +2840,34 @@ function initCallUI() {
     <section class="call-panel" role="dialog" aria-modal="true" aria-labelledby="callTitle">
       <div class="call-panel-top"><span class="call-live-dot"></span><span id="callStatus">Подключение…</span><span id="callDuration">00:00</span><button type="button" id="callClose" class="call-close" aria-label="Свернуть">−</button></div>
       <h2 id="callTitle">Звонок</h2>
-      <div class="call-video-stage">
-        <video id="callRemoteVideo" autoplay playsinline></video>
-        <video id="callLocalVideo" autoplay playsinline muted></video>
+      <div class="call-video-stage" id="callStage">
+        <div class="call-participant remote-participant"><video id="callRemoteVideo" autoplay playsinline></video><div id="callAvatar" class="call-avatar">☎</div><span class="participant-caption">Собеседник</span></div>
+        <div class="call-participant local-participant"><video id="callLocalVideo" autoplay playsinline muted></video><div id="callLocalAvatar" class="call-avatar">Я</div><span class="participant-caption">Вы</span></div>
         <audio id="callRemoteAudio" autoplay></audio>
-        <div id="callAvatar" class="call-avatar">☎</div>
       </div>
-      <div class="call-controls">
-        <button type="button" id="callAccept" class="call-control accept" hidden>Принять</button>
-        <button type="button" id="callDecline" class="call-control danger" hidden>Отклонить</button>
-        <button type="button" id="callMic" class="call-control" hidden>🎙 Выкл. микрофон</button>
-        <button type="button" id="callCamera" class="call-control" hidden>📷 Выкл. камеру</button>
-        <button type="button" id="callFlip" class="call-control" hidden>↻ Камера</button>
-        <button type="button" id="callShare" class="call-control" hidden>▣ Экран</button>
-        <button type="button" id="callHangup" class="call-control danger" hidden>Завершить</button>
+      <div class="call-controls" id="callControls">
+        <button type="button" id="callAcceptVideo" class="call-control accept" hidden aria-label="Ответить с видео" title="Ответить с видео"><svg viewBox="0 0 24 24"><path d="M4 7h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"/><path d="m17 10 5-3v10l-5-3z"/></svg></button>
+        <button type="button" id="callAcceptAudio" class="call-control accept" hidden aria-label="Ответить без видео" title="Ответить без видео"><svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 11.2 19a19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 2.8a2 2 0 0 1-.6 1.8L7.2 10a16 16 0 0 0 6.8 6.8l1.7-1.8a2 2 0 0 1 1.8-.6l2.8.5a2 2 0 0 1 1.7 2Z"/></svg></button>
+        <button type="button" id="callAccept" class="call-control accept" hidden aria-label="Ответить" title="Ответить"><svg viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2A19.8 19.8 0 0 1 11.2 19a19.4 19.4 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7l.5 2.8a2 2 0 0 1-.6 1.8L7.2 10a16 16 0 0 0 6.8 6.8l1.7-1.8a2 2 0 0 1 1.8-.6l2.8.5a2 2 0 0 1 1.7 2Z"/></svg></button>
+        <button type="button" id="callDecline" class="call-control danger" hidden aria-label="Сбросить" title="Сбросить"><svg viewBox="0 0 24 24"><path d="M3 15.5c4.8-4.2 13.2-4.2 18 0l-3 4.5-4-2v-2a9 9 0 0 0-4 0v2l-4 2z"/></svg></button>
+        <button type="button" id="callHangup" class="call-control danger" hidden aria-label="Завершить звонок" title="Завершить звонок"><svg viewBox="0 0 24 24"><path d="M3 15.5c4.8-4.2 13.2-4.2 18 0l-3 4.5-4-2v-2a9 9 0 0 0-4 0v2l-4 2z"/></svg></button>
+        <button type="button" id="callMic" class="call-control" hidden aria-label="Микрофон" title="Выключить микрофон"><svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></button>
+        <button type="button" id="callOutput" class="call-control" hidden aria-label="Звук" title="Выключить звук"><svg viewBox="0 0 24 24"><path d="M3 10v4h4l5 4V6l-5 4z"/><path d="M16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/></svg></button>
+        <button type="button" id="callShare" class="call-control" hidden aria-label="Демонстрация экрана" title="Демонстрация экрана"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></svg></button>
+        <button type="button" id="callCamera" class="call-control" hidden aria-label="Камера" title="Выключить камеру"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg></button>
+        <button type="button" id="callFlip" class="call-control" hidden aria-label="Переключить камеру" title="Переключить камеру"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5 9a7 7 0 0 1 12-2l3 5M4 12l3 5a7 7 0 0 0 12-2"/></svg></button>
       </div>
     </section>`;
   document.body.append(modal);
   callUi = {
     overlay: modal, status: $("callStatus"), title: $("callTitle"), avatar: $("callAvatar"),
     remoteVideo: $("callRemoteVideo"), localVideo: $("callLocalVideo"), remoteAudio: $("callRemoteAudio"),
-    accept: $("callAccept"), decline: $("callDecline"), mic: $("callMic"), camera: $("callCamera"),
-    flip: $("callFlip"), share: $("callShare"), hangup: $("callHangup"), duration: $("callDuration")
+    accept: $("callAccept"), acceptVideo: $("callAcceptVideo"), acceptAudio: $("callAcceptAudio"), decline: $("callDecline"), mic: $("callMic"), output: $("callOutput"), camera: $("callCamera"),
+    flip: $("callFlip"), share: $("callShare"), hangup: $("callHangup"), duration: $("callDuration"), localAvatar: $("callLocalAvatar"), stage: $("callStage")
   };
-  $("callAccept").addEventListener("click", acceptIncomingCall);
+  $("callAccept").addEventListener("click", () => acceptIncomingCall("audio"));
+  $("callAcceptAudio").addEventListener("click", () => acceptIncomingCall("audio"));
+  $("callAcceptVideo").addEventListener("click", () => acceptIncomingCall("video"));
   $("callDecline").addEventListener("click", () => endCall(true, "reject"));
   $("callHangup").addEventListener("click", () => endCall(true, "hangup"));
   $("callClose").addEventListener("click", () => {
@@ -2871,6 +2875,7 @@ function initCallUI() {
     else hideCallUI();
   });
   $("callMic").addEventListener("click", toggleCallMic);
+  $("callOutput").addEventListener("click", toggleCallOutput);
   $("callCamera").addEventListener("click", toggleCallCamera);
   $("callFlip").addEventListener("click", flipCallCamera);
   $("callShare").addEventListener("click", toggleCallScreenShare);
@@ -2893,15 +2898,21 @@ function showCallUI(status, incoming) {
   const callChat = activeCall && chats.find(item => item.id === activeCall.chatId);
   if (callChat) { setAvatar(callUi.avatar, callChat); callUi.avatar.classList.add("call-avatar"); }
   const miniName = $("callMiniName"); if (miniName) miniName.textContent = callUi.title.textContent;
-  const videoCall = activeCall && activeCall.kind === "video";
+  const videoCall = !!(activeCall && (activeCall.acceptedKind || activeCall.kind) === "video");
+  const incomingVideo = !!(incoming && activeCall && activeCall.kind === "video");
+  callUi.stage.classList.toggle("video-layout", videoCall);
   callUi.remoteVideo.style.display = videoCall ? "block" : "none";
   callUi.localVideo.style.display = videoCall ? "block" : "none";
-  callUi.remoteAudio.style.display = videoCall ? "none" : "block";
+  callUi.remoteAudio.style.display = "block";
   callUi.avatar.style.display = videoCall ? "none" : "grid";
-  callUi.accept.hidden = !incoming;
+  callUi.localAvatar.style.display = videoCall ? "none" : "grid";
+  callUi.accept.hidden = !incoming || incomingVideo;
+  callUi.acceptVideo.hidden = !incomingVideo;
+  callUi.acceptAudio.hidden = !incomingVideo;
   callUi.decline.hidden = !incoming;
   callUi.mic.hidden = incoming || !activeCall || !activeCall.localStream;
-  callUi.camera.hidden = incoming || !videoCall || !activeCall || !activeCall.localStream;
+  callUi.output.hidden = incoming || !activeCall || !activeCall.localStream;
+  callUi.camera.hidden = incoming || !activeCall || !activeCall.localStream;
   callUi.flip.hidden = incoming || !videoCall || !activeCall || !activeCall.localStream;
   callUi.hangup.hidden = incoming;
   callUi.share.hidden = incoming || !videoCall || !activeCall || !activeCall.localStream;
@@ -2934,20 +2945,25 @@ function playCallSound(kind) {
     context = new AudioContextClass();
     const play = () => {
       if (stopped) return;
-      const notes = kind === "incoming" ? [660,880] : kind === "outgoing" ? [440,554] : kind === "answer" ? [880,1100] : [520,390];
-      notes.forEach((frequency,index) => {
+      const incoming = kind === "incoming";
+      const outgoing = kind === "outgoing";
+      const melody = incoming ? [784,988,1175,988,784] : outgoing ? [523,659,784,659,523] : kind === "answer" ? [880,1175] : [494,370];
+      let offset = 0;
+      melody.forEach((frequency,index) => {
         const oscillator = context.createOscillator(), gain = context.createGain();
-        oscillator.type = "sine"; oscillator.frequency.value = frequency;
-        const start = context.currentTime + index * 0.16;
+        oscillator.type = "triangle"; oscillator.frequency.value = frequency;
+        const start = context.currentTime + offset;
+        const duration = (incoming || outgoing) ? 0.18 : 0.13;
         gain.gain.setValueAtTime(0.0001,start);
-        gain.gain.exponentialRampToValueAtTime(kind === "end" ? 0.035 : 0.025,start+0.035);
-        gain.gain.exponentialRampToValueAtTime(0.0001,start+0.22);
+        gain.gain.exponentialRampToValueAtTime(0.035,start+0.025);
+        gain.gain.exponentialRampToValueAtTime(0.0001,start+duration);
         oscillator.connect(gain); gain.connect(context.destination);
-        oscillator.start(start); oscillator.stop(start+0.24);
+        oscillator.start(start); oscillator.stop(start+duration+0.02);
+        offset += incoming || outgoing ? 0.22 : 0.16;
       });
     };
     play();
-    if (kind === "incoming" || kind === "outgoing") timer = setInterval(play,kind === "incoming" ? 1150 : 1850);
+    if (kind === "incoming" || kind === "outgoing") timer = setInterval(play,kind === "incoming" ? 1450 : 2100);
   } catch (_) {}
   return () => { stopped=true; if(timer)clearInterval(timer); if(context && context.state!=="closed")context.close().catch(()=>{}); };
 }
@@ -3155,7 +3171,9 @@ async function handleCallSignal(chatId, signal) {
   if (!call || call.id !== signal.callId || call.chatId !== chatId || call.remoteId !== signal.from) return;
   if (signal.type === "answer" && call.role === "caller" && call.peer) {
     await call.peer.setRemoteDescription(new RTCSessionDescription(signal.description));
+    call.acceptedKind = signal.kind === "video" ? "video" : "audio";
     await flushCallCandidates(call);
+    showCallUI("Соединение…", false);
     setCallStatus("Соединение…");
   } else if (signal.type === "candidate") {
     const candidate = new RTCIceCandidate(signal.candidate);
@@ -3174,21 +3192,23 @@ async function flushCallCandidates(call) {
   const pending = call.pendingCandidates.splice(0);
   for (const candidate of pending) await call.peer.addIceCandidate(candidate);
 }
-async function acceptIncomingCall() {
+async function acceptIncomingCall(answerKind) {
   const call = activeCall;
   if (!call || call.role !== "callee") return;
+  answerKind = answerKind || "audio";
   callUi.accept.disabled = true;
   if(call.stopTone){call.stopTone();call.stopTone=null;}
   try {
-    call.localStream = await acquireCallMedia(call.kind, "user");
+    call.acceptedKind = answerKind;
+    call.localStream = await acquireCallMedia(answerKind, "user");
     if (activeCall !== call) { call.localStream.getTracks().forEach(track => track.stop()); return; }
-    if (call.kind === "video") callUi.localVideo.srcObject = call.localStream;
+    if (answerKind === "video") callUi.localVideo.srcObject = call.localStream;
     createCallPeer(call);
     await call.peer.setRemoteDescription(new RTCSessionDescription(call.offer));
     await flushCallCandidates(call);
     const answer = await call.peer.createAnswer();
     await call.peer.setLocalDescription(answer);
-    await sendCallSignal(call, "answer", { description: call.peer.localDescription.toJSON() });
+    await sendCallSignal(call, "answer", { description: call.peer.localDescription.toJSON(), kind: answerKind });
     if (activeCall === call) showCallUI("Соединение…", false);
   } catch (error) {
     console.error("Could not accept call:", error);
@@ -3226,14 +3246,23 @@ function toggleCallMic() {
   const track = activeCall.localStream.getAudioTracks()[0];
   if (!track) return;
   track.enabled = !track.enabled;
-  callUi.mic.textContent = track.enabled ? "🎙 Выкл. микрофон" : "🔇 Вкл. микрофон";
+  callUi.mic.classList.toggle("is-off", !track.enabled);
+  callUi.mic.title = track.enabled ? "Выключить микрофон" : "Включить микрофон";
+}
+function toggleCallOutput() {
+  if (!callUi || !activeCall) return;
+  const muted = !callUi.remoteAudio.muted;
+  callUi.remoteAudio.muted = muted;
+  callUi.output.classList.toggle("is-off", muted);
+  callUi.output.title = muted ? "Включить звук" : "Выключить звук";
 }
 function toggleCallCamera() {
   if (!activeCall || !activeCall.localStream) return;
   const track = activeCall.localStream.getVideoTracks()[0];
   if (!track) return;
   track.enabled = !track.enabled;
-  callUi.camera.textContent = track.enabled ? "📷 Выкл. камеру" : "📷 Вкл. камеру";
+  callUi.camera.classList.toggle("is-off", !track.enabled);
+  callUi.camera.title = track.enabled ? "Выключить камеру" : "Включить камеру";
 }
 async function flipCallCamera() {
   const call = activeCall;
