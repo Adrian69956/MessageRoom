@@ -218,7 +218,7 @@ async function handleSession(user) {
   }
   const st = await loadStatus();
   const deleteAccountBtn = document.getElementById("deleteAccountBtn");
-  if (deleteAccountBtn) deleteAccountBtn.style.display = st.is_owner ? "none" : "block";
+  if (deleteAccountBtn) deleteAccountBtn.style.display = "block";
   const reason = blockedReason(st, true);
   if (reason) {
     authScreen.style.display = "none";
