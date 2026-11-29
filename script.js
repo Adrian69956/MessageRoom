@@ -3140,10 +3140,7 @@ function createCallPeer(call) {
   };
   pc.oniceconnectionstatechange = () => {
     if(activeCall!==call)return;
-    if(pc.iceConnectionState==="connected"||pc.iceConnectionState==="completed"){
-      clearTimeout(call.connectionTimer);
-      if(call.connectTone){call.connectTone();call.connectTone=null;}
-    }else if(pc.iceConnectionState==="failed"){
+    if(pc.iceConnectionState==="failed"){
       clearTimeout(call.connectionTimer);toast("Не удалось установить связь между устройствами. Возможно, нужен TURN-сервер.");endCall(false);
     }
   };
