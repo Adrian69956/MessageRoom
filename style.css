@@ -1565,3 +1565,31 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .call-control.accept,.call-control.danger{font-size:0}.call-control.accept:after{content:"";width:22px;height:22px;background:#fff;clip-path:polygon(0 25%,18% 8%,38% 25%,31% 43%,52% 63%,70% 48%,92% 68%,78% 91%,58% 96%,28% 78%,8% 49%)}
 .call-control.danger:after{content:"";width:25px;height:14px;border-radius:12px;background:#fff;transform:rotate(-42deg)}
 @media(max-width:768px){.call-panel{padding-left:18px;padding-right:18px}.call-video-stage{width:min(270px,70vw)}.story-ring,.story-ring .story-avatar,.story-ring .story-avatar>.avatar{aspect-ratio:1/1;border-radius:50%;flex-shrink:0}}
+
+
+/* Full-screen calling, compact active-call chip */
+.call-overlay{position:fixed;inset:0;z-index:12000;display:flex;align-items:stretch;justify-content:center;padding:0;background:radial-gradient(ellipse at 50% 35%,#203a5f 0,#0b1424 68%);backdrop-filter:blur(18px)}
+.call-overlay[hidden]{display:none!important}
+.call-panel{position:relative;width:100%;height:100%;max-height:none;min-height:100dvh;border:0;border-radius:0;background:transparent;color:#fff;box-shadow:none;display:flex;flex-direction:column;justify-content:space-between;padding:calc(20px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom))}
+.call-panel-top{display:flex;align-items:center;gap:10px;color:#e5edf8}.call-panel-top #callDuration{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700}
+.call-panel-top #callClose{order:3;width:40px;height:40px;border-radius:50%;background:#ffffff18;color:#fff;border:1px solid #ffffff25;font-size:24px}
+.call-panel h2{text-align:center;color:#fff;font-size:24px;margin:18px 0}
+.call-video-stage{width:min(430px,76vw);aspect-ratio:1;min-height:0;margin:auto;position:relative;border-radius:50%;overflow:hidden;background:#182943}
+.call-video-stage #callAvatar{position:absolute;inset:0;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#304c70,#15243a);border:5px solid #ffffff20;box-shadow:0 0 0 0 #22c55e;transition:box-shadow .18s}
+.call-video-stage #callAvatar:after{content:"";width:38%;height:38%;border-radius:50%;background:#ffffff20}
+.call-panel.speaking .call-video-stage #callAvatar{box-shadow:0 0 0 7px #22c55e,0 0 36px 10px #22c55e88}
+.call-controls{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:14px;padding:20px 0 10px}
+.call-control{width:60px;height:60px;min-width:60px;min-height:60px;padding:0;border-radius:50%;display:grid;place-items:center;font-size:0;border:0;background:#ffffff20;color:#fff}
+.call-control.accept{background:#16a34a;color:#fff}.call-control.danger{background:#dc3545;color:#fff}
+.call-control.accept:after{content:"";width:25px;height:25px;background:currentColor;clip-path:polygon(0 25%,18% 8%,38% 25%,31% 43%,52% 63%,70% 48%,92% 68%,78% 91%,58% 96%,28% 78%,8% 49%)}
+.call-control.danger:after{content:"";width:27px;height:14px;border-radius:12px;background:#fff;transform:rotate(-42deg)}
+.call-mini{position:fixed;z-index:12001;right:18px;bottom:18px;display:flex;align-items:center;gap:11px;min-width:265px;padding:10px 13px;border:1px solid #22c55e;border-radius:18px;background:#101b2c;color:#fff;box-shadow:0 0 0 4px #22c55e35,0 10px 32px #0007;cursor:pointer;text-align:left}
+.call-mini[hidden]{display:none!important}.call-mini-avatar{width:42px;height:42px;flex:0 0 42px;border-radius:50%;display:grid;place-items:center;background:#314969}
+.call-mini-meta{display:flex;flex:1;min-width:0;flex-direction:column;align-items:flex-start;gap:3px}.call-mini-meta small{color:#b8c7dc;font-variant-numeric:tabular-nums}
+.call-mini-end{width:40px;height:40px;flex:0 0 40px;border-radius:50%;display:grid;place-items:center;background:#e04455;color:#fff;transform:rotate(135deg)}
+@media(max-width:768px){
+ .call-panel{padding-left:18px;padding-right:18px}.call-video-stage{width:min(270px,68vw)}
+ .call-mini{left:10px;right:10px;bottom:calc(8px + env(safe-area-inset-bottom));width:auto;min-width:0;border-radius:16px}
+ .call-mini.speaking{box-shadow:0 0 0 4px #22c55e,0 0 22px #22c55e88}
+ .story-ring,.story-ring .story-avatar,.story-ring .story-avatar>.avatar{aspect-ratio:1/1;border-radius:50%;flex-shrink:0}
+}
