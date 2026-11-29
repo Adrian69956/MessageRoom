@@ -803,7 +803,7 @@ async function getMediaSignedUrl(bucket, path) {
   try{return await promise;}catch(error){mediaSignedUrlCache.delete(key);throw error;}
 }
 async function appendMediaPreview(container, path, type, bucket) {
-  const isImage = type !== "video";
+  const isImage = type !== "video" && type !== "file";
   const storedName = (String(path).split("/").pop() || "").split("__").slice(1).join("__");
   const isCompressed = /^compressed__/i.test(storedName);
   const filename = storedName.replace(/^compressed__/i, "") || (isImage ? "Фото" : "Видео");
@@ -815,6 +815,9 @@ async function appendMediaPreview(container, path, type, bucket) {
   catch (error) { wrap.replaceChildren(el("div", "media-error", "Медиа недоступно")); return; }
   wrap.innerHTML = "";
   let node;
+  if (type === "file") {
+    const link=el("a","media-file-card",filename);link.href=signedUrl;link.target="_blank";link.rel="noopener noreferrer";link.download=filename;link.append(el("small","media-file-size","Скачать файл"));wrap.append(link);return;
+  }
   if (!isImage) {
     node = document.createElement("video");
     node.controls = true; node.playsInline = true; node.preload = "metadata";
@@ -1305,10 +1308,21 @@ $("pollCreate").addEventListener("click",async()=>{
  try{const {data,error}=await sb.from("messages").insert(row).select().single();if(error){toast("Не удалось создать опрос: "+error.message);return;}addMessage(data,true);closePollComposer();}
  finally{$("pollCreate").disabled=false;}
 });
+async function uploadChatDocument(file){
+ const c=currentChat();if(!c||!canWrite(c))return;
+ if(file.size>25*1024*1024){toast("Файл слишком большой. Максимум 25 МБ");return;}
+ const path=c.id+"/"+me.id+"/"+crypto.randomUUID()+"__"+safeMediaFilename(file.name);
+ toast("Загружаю файл…");
+ const up=await sb.storage.from("chat-media").upload(path,file,{contentType:file.type||"application/octet-stream",upsert:false});
+ if(up.error){toast("Не удалось загрузить: "+up.error.message);return;}
+ const row={chat_id:c.id,text:null,media_path:path,media_type:"file",media_mime:file.type||"application/octet-stream",media_size:file.size};if(replyTo)row.reply_to=replyTo.id;
+ const {data,error}=await sb.from("messages").insert(row).select().single();
+ if(error){await sb.storage.from("chat-media").remove([path]);toast("Не удалось отправить: "+error.message);return;}addMessage(data,true);
+}
 $("chatDocumentFile").addEventListener("change",async()=>{
- const files=[...($("chatDocumentFile").files||[])];if(!files.length)return;
- for(const file of files){const check=await validateMediaFile(file,false);if(check){toast(check);$("chatDocumentFile").value="";return;}}
- showPendingChatFiles(files);$("chatDocumentFile").value="";
+ const files=[...($("chatDocumentFile").files||[])];$("chatDocumentFile").value="";
+ if(!files.length)return;
+ for(const file of files)await uploadChatDocument(file);
 });
 
 async function sendMessage() {
