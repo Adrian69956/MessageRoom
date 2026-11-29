@@ -141,6 +141,7 @@ function fmtMs(ms) {
 }
 function previewOf(m) {
   if (!m) return "";
+  if (m.text && m.text.startsWith("calllog|")) return "☎ Звонок";
   if (m.text) return m.text.replace(/\s+/g, " ");
   if (m.voice_path) return "🎤 Голосовое сообщение" + (m.voice_ms ? " · " + fmtMs(m.voice_ms) : "");
   return "";
