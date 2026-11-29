@@ -2946,11 +2946,9 @@ async function logCallMessage(call) {
   const seconds=call.connectedAt?Math.max(0,Math.floor((Date.now()-call.connectedAt)/1000)):0;
   const time=new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
   const kind=call.kind==="video"?"видеозвонок":"аудиозвонок";
-  const detail=call.connectedAt
-    ? "Исходящий вызов · "+kind+" · "+String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0")
-    : "Отменённый звонок · "+kind;
+  const detail='calllog|'+(call.connectedAt?'completed':'cancelled')+'|'+(call.kind==='video'?'video':'audio')+'|'+String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
   try {
-    const {data,error}=await sb.from("messages").insert({chat_id:call.chatId,text:"☎ "+detail+" · "+time}).select().single();
+    const {data,error}=await sb.from('messages').insert({chat_id:call.chatId,text:detail}).select().single();
     if(!error&&data)addMessage(data,true); else if(error)console.warn("Call history:",error.message);
   } catch(error){console.warn("Call history:",error);}
 }
