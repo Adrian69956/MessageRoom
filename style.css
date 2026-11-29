@@ -1553,3 +1553,15 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
   .call-panel { padding: 16px; border-radius: 22px; }
   .call-video-stage { min-height: 220px; }
 }
+
+/* MessageRoom call layout refresh */
+.call-overlay{z-index:1200;padding:0;background:radial-gradient(circle at 50% 35%,#1d3558 0,#0b1220 70%);backdrop-filter:blur(16px)}
+.call-panel{width:100%;height:100%;max-height:none;border-radius:0;background:transparent;color:#fff;box-shadow:none;justify-content:space-between;padding:calc(22px + env(safe-area-inset-top)) 22px calc(26px + env(safe-area-inset-bottom))}
+.call-panel-top{color:#d8e4f5}.call-panel h2{font-size:24px;margin:auto 0 8px}
+.call-video-stage{width:min(440px,80vw);min-height:0;aspect-ratio:1;margin:auto;border-radius:50%;background:transparent;overflow:visible;position:relative}
+.call-avatar{display:grid;width:100%;height:100%;border-radius:50%;font-size:0;background:linear-gradient(145deg,#273e62,#18253b);border:5px solid rgba(255,255,255,.12);box-shadow:0 0 0 0 rgba(34,197,94,0);transition:box-shadow .2s}
+.call-panel.speaking .call-avatar{box-shadow:0 0 0 7px #22c55e,0 0 38px 12px #22c55e77}
+.call-controls{gap:14px;padding-bottom:24px}.call-control{min-height:54px;border-radius:50%;width:58px;height:58px;padding:0;font-size:0;display:grid;place-items:center}
+.call-control.accept,.call-control.danger{font-size:0}.call-control.accept:after{content:"";width:22px;height:22px;background:#fff;clip-path:polygon(0 25%,18% 8%,38% 25%,31% 43%,52% 63%,70% 48%,92% 68%,78% 91%,58% 96%,28% 78%,8% 49%)}
+.call-control.danger:after{content:"";width:25px;height:14px;border-radius:12px;background:#fff;transform:rotate(-42deg)}
+@media(max-width:768px){.call-panel{padding-left:18px;padding-right:18px}.call-video-stage{width:min(270px,70vw)}.story-ring,.story-ring .story-avatar,.story-ring .story-avatar>.avatar{aspect-ratio:1/1;border-radius:50%;flex-shrink:0}}
