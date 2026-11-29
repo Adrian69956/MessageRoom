@@ -148,7 +148,7 @@ function previewOf(m) {
 }
 function lastTime(c) { const m = lastMessage(c); return m ? new Date(m.created_at).getTime() : c.createdAt; }
 function unreadCount(c) { return c.unread || 0; }
-function sortChats() { chats.sort((a, b) => (a.pinned !== b.pinned ? (a.pinned ? -1 : 1) : lastTime(b) - lastTime(a))); }
+function sortChats() { chats.sort((a, b) => lastTime(b) - lastTime(a)); }
 function isTyping(c) { const t = typingState[c.id]; return t && t.until > Date.now() ? t : null; }
 
 function makeAvatar(c_or_p, size) {
@@ -423,7 +423,7 @@ function renderChatList() {
       chatList.append(serviceItem);
     }
     const main = chats.filter((c) => !c.archived && visibleInList(c));
-    main.sort((a,b)=>(a.type==="saved"?-1:0)-(b.type==="saved"?-1:0));
+    main.sort((a,b)=>lastTime(b)-lastTime(a));
     main.forEach((c) => chatList.append(chatItem(c)));
     if (!main.length) chatList.append(el("div", "list-note", "Чатов пока нет. Найдите человека по имени или @юзернейму в поиске."));
   }
@@ -497,7 +497,7 @@ function renderHeader() {
   headStatus.className = "status" + (st.online ? " online" : "");
   const callAudioButton = $("callAudioButton");
   const callVideoButton = $("callVideoButton");
-  const canCall = c.type === "private" && !isBlockedChat(c) && !!otherUserId(c);
+  const canCall = c.type === "private" && !c.pinned && !isBlockedChat(c) && !!otherUserId(c);
   if (callAudioButton) callAudioButton.hidden = !canCall;
   if (callVideoButton) callVideoButton.hidden = !canCall;
   const writable = canWrite(c);
@@ -2938,17 +2938,30 @@ function setCallStatus(value) {
   if (callUi) callUi.status.textContent = value;
   const miniTime = $("callMiniTime"); if (miniTime) miniTime.textContent = value;
 }
+let callAudioContext = null;
+function unlockCallAudio() {
+  try {
+    const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+    if(!AudioContextClass)return;
+    if(!callAudioContext)callAudioContext=new AudioContextClass();
+    if(callAudioContext.state==="suspended")callAudioContext.resume().catch(()=>{});
+  }catch(_){}
+}
+document.addEventListener("pointerdown",unlockCallAudio,{passive:true});
+document.addEventListener("touchstart",unlockCallAudio,{passive:true});
+document.addEventListener("keydown",unlockCallAudio);
 function playCallSound(kind) {
   let context = null, timer = null, stopped = false;
   try {
     const AudioContextClass = window.AudioContext || window.webkitAudioContext;
     if (!AudioContextClass) return () => {};
-    context = new AudioContextClass();
+    context = callAudioContext || (callAudioContext = new AudioContextClass());
+    if(context.state==="suspended")context.resume().catch(()=>{});
     const play = () => {
       if (stopped) return;
       const incoming = kind === "incoming";
       const outgoing = kind === "outgoing";
-      const melody = incoming ? [784,988,1175,988,784] : outgoing ? [523,659,784,659,523] : kind === "answer" ? [880,1175] : [494,370];
+      const melody = incoming ? [784,988,1175,988,784] : outgoing ? [523,659,784,659,523] : kind === "connecting" ? [659,784,988] : kind === "answer" ? [880,1175] : [494,370];
       let offset = 0;
       melody.forEach((frequency,index) => {
         const oscillator = context.createOscillator(), gain = context.createGain();
@@ -2966,7 +2979,7 @@ function playCallSound(kind) {
     play();
     if (kind === "incoming" || kind === "outgoing") timer = setInterval(play,kind === "incoming" ? 1450 : 2100);
   } catch (_) {}
-  return () => { stopped=true; if(timer)clearInterval(timer); if(context && context.state!=="closed")context.close().catch(()=>{}); };
+  return () => { stopped=true; if(timer)clearInterval(timer); };
 }
 function startCallClock(call) {
   clearInterval(call.clockTimer);
@@ -3115,14 +3128,24 @@ function createCallPeer(call) {
   pc.onconnectionstatechange = () => {
     if(activeCall!==call)return;
     if(pc.connectionState==="connected"){
-      clearTimeout(call.disconnectTimer);
+      clearTimeout(call.disconnectTimer);clearTimeout(call.connectionTimer);
+      if(call.connectTone){call.connectTone();call.connectTone=null;}
       if(!call.connectedAt){call.connectedAt=Date.now();startCallClock(call);if(call.stopTone){call.stopTone();call.stopTone=null;}playCallSound("answer");}
       setCallStatus("На связи");
     }else if(pc.connectionState==="connecting")setCallStatus("Соединение…");
     else if(pc.connectionState==="disconnected"){
       setCallStatus("Восстанавливаем связь…");
       call.disconnectTimer=setTimeout(()=>{if(activeCall===call&&pc.connectionState==="disconnected")endCall(false);},12000);
-    }else if(pc.connectionState==="failed"){toast("Не удалось установить соединение. Возможно, требуется TURN-сервер.");endCall(false);}
+    }else if(pc.connectionState==="failed"){clearTimeout(call.connectionTimer);toast("Не удалось установить соединение. Возможно, требуется TURN-сервер.");endCall(false);}
+  };
+  pc.oniceconnectionstatechange = () => {
+    if(activeCall!==call)return;
+    if(pc.iceConnectionState==="connected"||pc.iceConnectionState==="completed"){
+      clearTimeout(call.connectionTimer);
+      if(call.connectTone){call.connectTone();call.connectTone=null;}
+    }else if(pc.iceConnectionState==="failed"){
+      clearTimeout(call.connectionTimer);toast("Не удалось установить связь между устройствами. Возможно, нужен TURN-сервер.");endCall(false);
+    }
   };
   call.localStream.getTracks().forEach(track => pc.addTrack(track, call.localStream));
   return pc;
@@ -3151,7 +3174,8 @@ async function startCall(kind) {
     if (activeCall !== call) return;
     setCallStatus("Вызов…");
     const callId = call.id;
-    call.timeout = setTimeout(() => { if (activeCall && activeCall.id === callId) { toast("Нет ответа"); endCall(true, "hangup"); } }, 60000);
+    call.timeout = setTimeout(() => { if (activeCall && activeCall.id === callId && !call.connectedAt) { toast("Нет ответа"); endCall(true, "hangup"); } }, 60000);
+    call.connectionTimer = setTimeout(() => { if(activeCall===call&&!call.connectedAt){toast("Не удалось установить соединение. Попробуйте позвонить ещё раз.");endCall(true,"hangup");}},45000);
     showCallUI("Вызов…", false);
   } catch (error) {
     console.error("Could not start call:", error);
@@ -3164,6 +3188,7 @@ async function handleCallSignal(chatId, signal) {
   if (!signal || signal.from === me?.id) return;
   if (signal.type === "offer") {
     if (activeCall) {
+      if (activeCall.id === signal.callId && activeCall.chatId === chatId && activeCall.remoteId === signal.from) return;
       const busy = { id: signal.callId, chatId, remoteId: signal.from };
       try { await sendCallSignal(busy, "reject", { reason: "busy" }); } catch (_) {}
       return;
@@ -3178,6 +3203,11 @@ async function handleCallSignal(chatId, signal) {
   const call = activeCall;
   if (!call || call.id !== signal.callId || call.chatId !== chatId || call.remoteId !== signal.from) return;
   if (signal.type === "answer" && call.role === "caller" && call.peer) {
+    clearTimeout(call.timeout);
+    if(call.stopTone){call.stopTone();call.stopTone=null;}
+    if(call.connectTone){call.connectTone();call.connectTone=null;}
+    call.connectTone=playCallSound("connecting");
+    call.connectionTimer=setTimeout(()=>{if(activeCall===call&&!call.connectedAt){toast("Не удалось подключиться. Проверьте интернет или сеть собеседника.");endCall(true,"hangup");}},30000);
     await call.peer.setRemoteDescription(new RTCSessionDescription(signal.description));
     call.acceptedKind = signal.kind === "video" ? "video" : "audio";
     await flushCallCandidates(call);
@@ -3229,6 +3259,8 @@ async function acceptIncomingCall(answerKind) {
     const answer = await call.peer.createAnswer();
     await call.peer.setLocalDescription(answer);
     await sendCallSignal(call, "answer", { description: call.peer.localDescription.toJSON(), kind: answerKind });
+    call.connectionTimer=setTimeout(()=>{if(activeCall===call&&!call.connectedAt){toast("Не удалось установить соединение. Попробуйте ещё раз.");endCall(true,"hangup");}},30000);
+    call.connectTone=playCallSound("connecting");
     if (activeCall === call) showCallUI("Соединение…", false);
   } catch (error) {
     console.error("Could not accept call:", error);
@@ -3242,7 +3274,8 @@ async function endCall(notify, signalType) {
   const call = activeCall;
   if (!call) { hideCallUI(); return; }
   activeCall = null;
-  clearTimeout(call.timeout);clearTimeout(call.disconnectTimer);clearInterval(call.clockTimer);
+  clearTimeout(call.timeout);clearTimeout(call.disconnectTimer);clearTimeout(call.connectionTimer);clearInterval(call.clockTimer);
+  if(call.connectTone){call.connectTone();call.connectTone=null;}
   if(call.stopTone){call.stopTone();call.stopTone=null;}
   if(call.speechFrame)cancelAnimationFrame(call.speechFrame);
   if(call.speechContext)call.speechContext.close().catch(()=>{});
