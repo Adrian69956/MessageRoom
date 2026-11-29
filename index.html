@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MessageRoom</title>
-  <link rel="stylesheet" href="style.css?v=20261129-contacts-wysiwyg-2">
+  <link rel="stylesheet" href="style.css?v=20261129-contacts-ui-3">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg?v=20261129-mr-logo-1">
   <link rel="apple-touch-icon" href="icon.svg?v=20261129-mr-logo-1">
@@ -48,16 +48,20 @@
       </section>
 
       <section class="screen" id="scrContacts">
-        <div class="left-head"><button class="icon-btn" data-back title="Назад">←</button><div class="screen-title">Контакты</div></div>
-        <div class="contacts-tools">
-          <button type="button" class="save-btn" id="contactsPermission">Разрешить доступ к контактам</button>
-          <input id="contactsSearch" type="search" placeholder="Найти по имени или @юзернейму">
-          <div class="contacts-email-row"><input id="contactsEmail" type="email" placeholder="Найти по email"><button type="button" id="contactsEmailFind">Найти</button></div>
-          <div class="contacts-invite-row"><button type="button" id="contactsInviteCopy">Скопировать ссылку-приглашение</button><button type="button" id="contactsInviteShare">Поделиться</button><button type="button" id="contactsInviteChat">Отправить в чат</button></div>
-          <div class="settings-msg" id="contactsStatus" aria-live="polite"></div>
-        </div>
-        <div class="chat-list" id="contactsList"><div class="list-note">Найдите человека по имени или юзернейму.</div></div>
+        <div class="contacts-head"><div class="screen-title">Контакты</div><button id="contactsPlus" class="icon-btn contacts-plus" type="button" aria-label="Добавить контакт">＋</button></div>
+        <div class="contacts-tools"><input id="contactsSearch" type="search" placeholder="Найти контакт"></div>
+        <div id="contactsPermissionPrompt" class="contacts-permission-prompt"><div class="contacts-permission-icon">♙</div><strong>Разрешите доступ к контактам</strong><p>Так мы сможем найти знакомых, которые уже используют MessageRoom.</p><button type="button" id="contactsPermission" class="save-btn">Добавить контакты</button></div>
+        <div id="contactsList" class="chat-list"></div><div class="settings-msg" id="contactsStatus" aria-live="polite"></div>
       </section>
+      <div class="contacts-popup-backdrop" id="contactsPopupBackdrop" hidden>
+        <div class="contacts-popup" role="dialog" aria-modal="true" aria-labelledby="contactsPopupTitle">
+          <div class="contacts-popup-head"><strong id="contactsPopupTitle">Добавить контакт</strong><button type="button" id="contactsPopupClose" class="icon-btn" aria-label="Закрыть">×</button></div>
+          <button type="button" class="contacts-popup-option" id="contactsFindEmail">Найти по почте</button>
+          <button type="button" class="contacts-popup-option" id="contactsInviteOpen">Пригласить по ссылке</button>
+          <div id="contactsEmailPanel" hidden><input id="contactsEmail" type="email" placeholder="Электронная почта"><button type="button" id="contactsEmailFind" class="save-btn">Найти</button></div>
+          <div id="contactsInvitePanel" hidden><p>Отправьте эту ссылку, чтобы с вами могли связаться в MessageRoom.</p><input id="contactsInviteUrl" readonly><button type="button" id="contactsInviteCopy" class="save-btn">Скопировать ссылку</button></div>
+        </div>
+      </div>
       <section class="screen" id="scrArchive">
         <div class="left-head">
           <button class="icon-btn" data-back title="Назад"><svg class="ic" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
@@ -401,9 +405,6 @@
               <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" x2="9.01" y1="9" y2="9"/><line x1="15" x2="15.01" y1="9" y2="9"/></svg>
             </button>
             <div class="message-rich-wrap">
-            <div id="messageRichToolbar" class="message-rich-toolbar" aria-label="Форматирование">
-              <button type="button" data-rich-command="bold" title="Жирный"><b>B</b></button><button type="button" data-rich-command="italic" title="Курсив"><i>I</i></button><button type="button" data-rich-command="underline" title="Подчёркнутый"><u>U</u></button><button type="button" data-rich-command="strikeThrough" title="Зачёркнутый"><s>S</s></button><button type="button" data-rich-command="createLink" title="Ссылка">🔗</button>
-            </div>
             <div id="messageRichInput" class="message-rich-input" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Сообщение"></div>
             <textarea id="messageInput" rows="1" placeholder="Сообщение" maxlength="4000" aria-hidden="true" tabindex="-1" style="display:none"></textarea>
             </div>
