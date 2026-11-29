@@ -2901,11 +2901,12 @@ function showCallUI(status, incoming) {
   const videoCall = !!(activeCall && (activeCall.acceptedKind || activeCall.kind) === "video");
   const incomingVideo = !!(incoming && activeCall && activeCall.kind === "video");
   callUi.stage.classList.toggle("video-layout", videoCall);
+  const hasLocalVideo = !!(activeCall && activeCall.localStream && activeCall.localStream.getVideoTracks().length);
   callUi.remoteVideo.style.display = videoCall ? "block" : "none";
-  callUi.localVideo.style.display = videoCall ? "block" : "none";
+  callUi.localVideo.style.display = videoCall && hasLocalVideo ? "block" : "none";
   callUi.remoteAudio.style.display = "block";
   callUi.avatar.style.display = videoCall ? "none" : "grid";
-  callUi.localAvatar.style.display = videoCall ? "none" : "grid";
+  callUi.localAvatar.style.display = videoCall && !hasLocalVideo ? "grid" : "none";
   callUi.accept.hidden = !incoming || incomingVideo;
   callUi.acceptVideo.hidden = !incomingVideo;
   callUi.acceptAudio.hidden = !incomingVideo;
@@ -3100,8 +3101,11 @@ function createCallPeer(call) {
       if (!call.remoteStream.getTracks().some(existing => existing.id === track.id)) call.remoteStream.addTrack(track);
     });
     if (callUi) {
-      if (call.kind === "video") callUi.remoteVideo.srcObject = call.remoteStream;
-      else callUi.remoteAudio.srcObject = call.remoteStream;
+      if (call.remoteStream.getVideoTracks().length) {
+        callUi.remoteVideo.srcObject = call.remoteStream;
+        callUi.remoteVideo.muted = true;
+      }
+      callUi.remoteAudio.srcObject = call.remoteStream;
     }
   };
   pc.onconnectionstatechange = () => {
