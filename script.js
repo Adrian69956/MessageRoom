@@ -446,52 +446,27 @@ search.addEventListener("input", () => { renderChatList(); clearTimeout(searchTi
 search.addEventListener("keydown", (e) => { if (e.key === "Escape") { search.value = ""; searchResults = []; renderChatList(); search.blur(); } });
 
 const contactsList = $("contactsList"), contactsStatus = $("contactsStatus");
-function renderContacts(rows) {
-  contactsList.innerHTML = "";
-  if (!rows.length) { contactsList.append(el("div","list-note","Контакты не найдены.")); return; }
-  rows.forEach(p => {
-    const item=el("div","chat-item"); item.append(makeAvatar(p,""));
-    const info=el("div","chat-info"); info.append(el("div","chat-name",p.display_name||"Пользователь"),el("div","chat-last",p.username?"@"+p.username:""));
-    item.append(info); item.addEventListener("click",()=>startChatWith(p.id)); contactsList.append(item);
-  });
+const contactsPermissionPrompt=$("contactsPermissionPrompt"),contactsPopup=$("contactsPopupBackdrop");
+let contactRows=[],contactsGranted=false;
+function showContactsPopup(panel){contactsPopup.hidden=false;$("contactsEmailPanel").hidden=panel!=="email";$("contactsInvitePanel").hidden=panel!=="invite";$("contactsPopupTitle").textContent=panel==="email"?"Найти по почте":panel==="invite"?"Пригласить по ссылке":"Добавить контакт";}
+function hideContactsPopup(){contactsPopup.hidden=true;}
+$("contactsPlus").addEventListener("click",()=>showContactsPopup(""));
+$("contactsPopupClose").addEventListener("click",hideContactsPopup);
+contactsPopup.addEventListener("click",e=>{if(e.target===contactsPopup)hideContactsPopup();});
+$("contactsFindEmail").addEventListener("click",()=>showContactsPopup("email"));
+$("contactsInviteOpen").addEventListener("click",()=>{showContactsPopup("invite");$("contactsInviteUrl").value=location.origin+location.pathname+"?startchat="+encodeURIComponent(me.id);});
+$("contactsInviteCopy").addEventListener("click",()=>copyText($("contactsInviteUrl").value,"Ссылка скопирована"));
+function renderContacts(rows){contactsList.innerHTML="";if(!rows.length){contactsList.append(el("div","list-note","Контактов пока нет."));return;}rows.forEach(p=>{const item=el("div","chat-item");item.append(makeAvatar(p,""));const info=el("div","chat-info");info.append(el("div","chat-name",p.display_name||"Пользователь"),el("div","chat-last",p.username?"@"+p.username:""));item.append(info);item.addEventListener("click",()=>startChatWith(p.id));contactsList.append(item);});}
+async function requestDeviceContacts(){
+ if(!navigator.contacts||typeof navigator.contacts.select!=="function"){contactsStatus.textContent="Этот браузер не поддерживает импорт контактов. Найдите человека по имени или юзернейму.";return;}
+ try{const picked=await navigator.contacts.select(["name","email"],{multiple:true});contactsGranted=true;contactsPermissionPrompt.hidden=true;const found=[];
+ for(const person of picked){for(const email of(person.email||[])){const {data,error}=await sb.rpc("start_private_chat_by_email",{p_email:String(email).trim().toLowerCase()});if(!error&&data){await loadAll();const c=chats.find(x=>x.id===data),uid=c&&otherUserId(c);if(uid&&profiles[uid]&&!found.some(x=>x.id===uid))found.push(profiles[uid]);}}}
+ contactRows=found;renderContacts(found);contactsStatus.textContent=found.length?"Найдены знакомые в MessageRoom":"Среди выбранных контактов пользователей MessageRoom пока нет.";
+ }catch(e){contactsStatus.textContent=e.name==="AbortError"?"Доступ не предоставлен. Нажмите «Добавить контакты», чтобы попробовать снова.":"Не удалось получить контакты.";}
 }
-let contactsSearchTimer=null;
-$("contactsSearch").addEventListener("input",()=>{
-  clearTimeout(contactsSearchTimer); const q=$("contactsSearch").value.trim().replace(/^@/,"");
-  if(q.length<2){contactsList.innerHTML='<div class="list-note">Введите минимум два символа для поиска.</div>';return;}
-  contactsSearchTimer=setTimeout(async()=>{
-    const {data,error}=await sb.from("profiles").select("id,display_name,username,avatar_url").or("username.ilike.*"+q+"*,display_name.ilike.*"+q+"*").neq("id",me.id).limit(40);
-    if(error){contactsStatus.textContent="Не удалось выполнить поиск.";return;} renderContacts(data||[]);
-  },250);
-});
-$("contactsPermission").addEventListener("click",async()=>{
-  if(!navigator.contacts || typeof navigator.contacts.select!=="function"){contactsStatus.textContent="Этот браузер не поддерживает выбор контактов. Используйте поиск по имени, юзернейму или email.";return;}
-  try{
-    const picked=await navigator.contacts.select(["name","email"],{multiple:true}); let found=[];
-    for(const person of picked){for(const email of (person.email||[])){const {data,error}=await sb.rpc("start_private_chat_by_email",{p_email:String(email).trim().toLowerCase()});if(!error&&data){await loadAll();const c=chats.find(x=>x.id===data);const uid=c&&otherUserId(c);if(uid&&profiles[uid])found.push(profiles[uid]);}}}
-    renderContacts(found);contactsStatus.textContent=found.length?"Найдено контактов: "+found.length:"В выбранных контактах пока нет пользователей MessageRoom.";
-  }catch(e){contactsStatus.textContent=e.name==="AbortError"?"Выбор контактов отменён":"Не удалось получить контакты.";}
-});
-$("contactsEmailFind").addEventListener("click",async()=>{
-  const email=$("contactsEmail").value.trim().toLowerCase(); if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){contactsStatus.textContent="Введите корректный email.";return;}
-  const b=$("contactsEmailFind");b.disabled=true;
-  try{const {data,error}=await sb.rpc("start_private_chat_by_email",{p_email:email});if(error)throw error;if(!data){contactsStatus.textContent="Пользователь не найден.";return;}await loadAll();openChat(data);contactsStatus.textContent="Чат открыт.";}
-  catch(e){contactsStatus.textContent=(e.message||"").includes("dm_not_allowed")?"Пользователь запретил новые сообщения.":"Не удалось найти пользователя.";}
-  finally{b.disabled=false;}
-});
-function makeInviteUrl(){return location.origin+location.pathname+"?invite="+encodeURIComponent(me.id);}
-$("contactsInviteCopy").addEventListener("click",()=>copyText(makeInviteUrl(),"Ссылка приглашения скопирована"));
-$("contactsInviteShare").addEventListener("click",async()=>{if(navigator.share){try{await navigator.share({title:"MessageRoom",text:"Присоединяйся ко мне в MessageRoom",url:makeInviteUrl()});}catch(e){}}else copyText(makeInviteUrl(),"Ссылка приглашения скопирована");});
-$("contactsInviteChat").addEventListener("click",()=>{
-  const options=chats.filter(c=>c.type==="private"||c.type==="group");
-  if(!options.length){contactsStatus.textContent="Сначала откройте или создайте чат.";return;}
-  const names=options.map((c,i)=>(i+1)+". "+chatTitle(c)).join("\n");
-  const choice=Number(prompt("В какой чат отправить приглашение? Введите номер:\n"+names));
-  if(!Number.isInteger(choice)||choice<1||choice>options.length)return;
-  openChat(options[choice-1].id);input.value="Присоединяйся ко мне в MessageRoom: "+makeInviteUrl();autoGrow();input.focus();
-});
-
-
+$("contactsPermission").addEventListener("click",requestDeviceContacts);
+$("contactsSearch").addEventListener("input",()=>{const q=$("contactsSearch").value.trim().replace(/^@/,"").toLowerCase();if(!q){renderContacts(contactRows);return;}const local=contactRows.filter(p=>(p.display_name||"").toLowerCase().includes(q)||(p.username||"").toLowerCase().includes(q));renderContacts(local);if(q.length>=2){sb.from("profiles").select("id,display_name,username,avatar_url").or("username.ilike.*"+q+"*,display_name.ilike.*"+q+"*").neq("id",me.id).limit(40).then(({data,error})=>{if(!error&&$("contactsSearch").value.trim().toLowerCase()===q){const merged=[...local,...(data||[]).filter(p=>!local.some(x=>x.id===p.id))];renderContacts(merged);}});}});
+$("contactsEmailFind").addEventListener("click",async()=>{const email=$("contactsEmail").value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){contactsStatus.textContent="Введите корректный email.";return;}const b=$("contactsEmailFind");b.disabled=true;try{const{data,error}=await sb.rpc("start_private_chat_by_email",{p_email:email});if(error)throw error;if(!data){contactsStatus.textContent="Пользователь не найден.";return;}hideContactsPopup();await loadAll();openChat(data);}catch(e){contactsStatus.textContent="Не удалось найти пользователя по этой почте.";}finally{b.disabled=false;}});
 async function startChatWith(userId) {
   const { data, error } = await sb.rpc("start_private_chat", { other_user: userId });
   if (error) { toast(error.message.includes("dm_not_allowed") ? "Этот пользователь не принимает новые чаты" : "Не удалось открыть чат: " + error.message); return; }
@@ -1234,186 +1209,44 @@ input.addEventListener("keydown", (e) => {
 });
 input.addEventListener("input", () => { autoGrow(); sendTyping(); });
 
-function editorNodeToMarkdown(node) {
-  if(node.nodeType===Node.TEXT_NODE) return node.nodeValue||"";
-  if(node.nodeType!==Node.ELEMENT_NODE) return "";
-  const tag=node.tagName.toLowerCase();
-  const body=Array.from(node.childNodes).map(editorNodeToMarkdown).join("");
-  if(tag==="br") return "\n";
-  if(tag==="b"||tag==="strong") return "**"+body+"**";
-  if(tag==="i"||tag==="em") return "*"+body+"*";
-  if(tag==="u") return "__"+body+"__";
-  if(tag==="s"||tag==="strike"||tag==="del") return "~~"+body+"~~";
-  if(tag==="a") return "["+body+"]("+(node.getAttribute("href")||"")+")";
-  if(tag==="div"||tag==="p") return body+"\n";
-  return body;
+function editorNodeToMarkdown(node){
+ if(node.nodeType===Node.TEXT_NODE)return node.nodeValue||"";
+ if(node.nodeType!==Node.ELEMENT_NODE)return "";
+ const tag=node.tagName.toLowerCase(),body=Array.from(node.childNodes).map(editorNodeToMarkdown).join("");
+ if(tag==="br")return "\n";
+ if(["b","strong"].includes(tag))return "**"+body+"**";
+ if(["i","em"].includes(tag))return "*"+body+"*";
+ if(tag==="u")return "__"+body+"__";
+ if(["s","strike","del"].includes(tag))return "~~"+body+"~~";
+ if(tag==="a")return "["+body+"]("+(node.getAttribute("href")||"")+")";
+ if(["div","p"].includes(tag))return body+"\n";
+ return body;
 }
-function markdownToEditorHtml(value) {
-  const escaped=String(value||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
-  return escaped.replace(/\*\*(.+?)\*\*/gs,"<strong>$1</strong>").replace(/\*(.+?)\*/gs,"<em>$1</em>").replace(/__(.+?)__/gs,"<u>$1</u>").replace(/~~(.+?)~~/gs,"<s>$1</s>").replace(/\n/g,"<br>");
-}
-function syncRichEditor() {
-  if(!richInput)return;
-  input.value=Array.from(richInput.childNodes).map(editorNodeToMarkdown).join("").replace(/\n$/,"").slice(0,4000);
-  autoGrow(); sendTyping();
-}
+function markdownToEditorHtml(value){const esc=String(value||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");return esc.replace(/\*\*(.+?)\*\*/gs,"<strong>$1</strong>").replace(/\*(.+?)\*/gs,"<em>$1</em>").replace(/__(.+?)__/gs,"<u>$1</u>").replace(/~~(.+?)~~/gs,"<s>$1</s>").replace(/\n/g,"<br>");}
+function syncRichEditor(){if(!richInput)return;input.value=Array.from(richInput.childNodes).map(editorNodeToMarkdown).join("").replace(/\n$/,"").slice(0,4000);autoGrow();sendTyping();}
 if(richInput){
-  richInput.addEventListener("input",syncRichEditor);
-  richInput.addEventListener("keydown",e=>{
-    if(e.key==="Enter"&&!e.isComposing){
-      const local=getChatPrefs(currentId||"").enterSend;
-      const send=local===undefined?(prefs.enterSend?!e.shiftKey:(e.ctrlKey||e.metaKey)):(local?!e.shiftKey:(e.ctrlKey||e.metaKey));
-      if(send){e.preventDefault();sendMessage();}
-    }else if(e.key==="Escape")cancelCompose();
-    else if(e.key==="ArrowUp"&&!input.value){const c=currentChat();const mine=c&&[...c.messages].reverse().find(m=>m.sender_id===me.id&&m.text);if(mine){e.preventDefault();startEdit(mine);}}
-  });
-  richInput.addEventListener("paste",e=>{e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData("text/plain");document.execCommand("insertText",false,t);});
-  document.querySelectorAll("[data-rich-command]").forEach(btn=>{
-    btn.addEventListener("mousedown",e=>e.preventDefault());
-    btn.addEventListener("click",()=>{
-      const cmd=btn.dataset.richCommand;
-      if(cmd==="createLink"){const url=prompt("Введите ссылку (https://)");if(!url||!/^https?:\/\//i.test(url))return;document.execCommand("createLink",false,url);}
-      else document.execCommand(cmd,false,null);
-      richInput.focus();syncRichEditor();
-    });
-  });
+ richInput.addEventListener("input",syncRichEditor);
+ richInput.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){const local=getChatPrefs(currentId||"").enterSend;const send=local===undefined?(prefs.enterSend?!e.shiftKey:(e.ctrlKey||e.metaKey)):(local?!e.shiftKey:(e.ctrlKey||e.metaKey));if(send){e.preventDefault();sendMessage();}}else if(e.key==="Escape")cancelCompose();else if(e.key==="ArrowUp"&&!input.value){const c=currentChat(),mine=c&&[...c.messages].reverse().find(m=>m.sender_id===me.id&&m.text);if(mine){e.preventDefault();startEdit(mine);}}});
+ richInput.addEventListener("paste",e=>{e.preventDefault();document.execCommand("insertText",false,(e.clipboardData||window.clipboardData).getData("text/plain"));});
 }
-
-// Context menu for selected composer text.
 let composerFormatMenu=null;
 function closeComposerFormatMenu(){if(composerFormatMenu){composerFormatMenu.remove();composerFormatMenu=null;}}
-function wrapComposerSelection(prefix,suffix,transform){
-  const start=input.selectionStart,end=input.selectionEnd;if(start===end){toast("Сначала выделите текст");return;}
-  const selected=input.value.slice(start,end),value=transform?transform(selected):prefix+selected+suffix;
-  input.setRangeText(value,start,end,"select");autoGrow();input.focus();closeComposerFormatMenu();
-}
+function selectedEditorText(){const sel=window.getSelection();return sel&&sel.rangeCount&&richInput.contains(sel.anchorNode)&&richInput.contains(sel.focusNode)?sel.toString():"";}
 function showComposerFormatMenu(){
-  closeComposerFormatMenu();const start=input.selectionStart,end=input.selectionEnd;if(start===end)return;
-  const rect=input.getBoundingClientRect(),menu=el("div","selection-format-menu");
-  const cut=el("button","","Вырезать"),copy=el("button","","Скопировать"),format=el("button","","Форматирование ▾");
-  cut.type=copy.type=format.type="button";
-  cut.onclick=()=>{const t=input.value.slice(input.selectionStart,input.selectionEnd);copyText(t,"Текст вырезан");input.setRangeText("",input.selectionStart,input.selectionEnd,"end");autoGrow();closeComposerFormatMenu();};
-  copy.onclick=()=>{copyText(input.value.slice(input.selectionStart,input.selectionEnd),"Текст скопирован");closeComposerFormatMenu();};
-  const sub=el("div","selection-format-submenu");sub.hidden=true;
-  const choices=[["Жирный","**","**"],["Курсив","*","*"],["Моноширинный","\\x60","\\x60"],["Цитата","",""],["Ссылка","",""],["Заголовок","",""],["Подчёркнутый","__","__"],["Зачёркнутый","~~","~~"],["Обычный","",""]];
-  format.onclick=()=>{
-    sub.hidden=!sub.hidden;menu.classList.toggle("format-open",!sub.hidden);
-    if(!sub.hidden){const mr=menu.getBoundingClientRect(),height=Math.min(360,innerHeight*.48),width=Math.min(280,innerWidth-24);sub.style.left=Math.max(8,Math.min(mr.left,innerWidth-width-8))+"px";sub.style.top=(mr.bottom+height+8<innerHeight?mr.bottom+5:Math.max(8,mr.top-height-5))+"px";}
-  };
-  choices.forEach(([label,prefix,suffix])=>{const b=el("button","",label);b.type="button";b.onclick=()=>{
-    if(label==="Ссылка"){const raw=prompt("Введите ссылку (https://…)");if(!raw)return;let safe;try{const u=new URL(raw);if(!["http:","https:"].includes(u.protocol))throw Error();safe=u.href;}catch(e){toast("Введите корректную ссылку");return;}wrapComposerSelection("","",v=>"["+v+"]("+safe+")");}
-    else if(label==="Заголовок")wrapComposerSelection("","",v=>"# "+v.toLocaleUpperCase("ru-RU"));
-    else if(label==="Цитата")wrapComposerSelection("","",v=>v.split("\\n").map(line=>"> "+line).join("\\n"));
-    else if(label==="Обычный")wrapComposerSelection("","",v=>v.replace(/\\*\\*|__|~~|\\*|\\x60|^> |^# /gm,""));
-    else wrapComposerSelection(prefix,suffix);
-    closeComposerFormatMenu();
-  };sub.append(b);});
-  menu.append(cut,copy,format,sub);document.body.append(menu);composerFormatMenu=menu;
-  const below=rect.bottom+8,above=rect.top-menu.offsetHeight-8;
-  menu.style.left=Math.max(8,Math.min(rect.left,innerWidth-menu.offsetWidth-8))+"px";
-  menu.style.top=(below+menu.offsetHeight<innerHeight-8?below:Math.max(8,above))+"px";
+ closeComposerFormatMenu();const sel=window.getSelection();if(!selectedEditorText()||!sel.rangeCount)return;
+ const rect=sel.getRangeAt(0).getBoundingClientRect(),menu=el("div","selection-format-menu");
+ const cut=el("button","","Вырезать"),copy=el("button","","Скопировать"),fmt=el("button","","Форматирование ▾");[cut,copy,fmt].forEach(b=>b.type="button");
+ cut.onclick=()=>{document.execCommand("cut");syncRichEditor();closeComposerFormatMenu();};
+ copy.onclick=()=>{document.execCommand("copy");toast("Текст скопирован");closeComposerFormatMenu();};
+ const sub=el("div","selection-format-submenu");sub.hidden=true;
+ fmt.onclick=()=>{sub.hidden=!sub.hidden;menu.classList.toggle("format-open",!sub.hidden);};
+ const choices=[["Жирный","bold"],["Курсив","italic"],["Моноширинный","formatCode"],["Подчёркнутый","underline"],["Зачёркнутый","strikeThrough"],["Ссылка","createLink"],["Обычный","removeFormat"]];
+ choices.forEach(([label,cmd])=>{const b=el("button","",label);b.type="button";b.onclick=()=>{richInput.focus();if(cmd==="formatCode"){document.execCommand("formatBlock",false,"pre");}else if(cmd==="createLink"){const url=prompt("Введите ссылку https://");if(url&&/^https?:\/\//i.test(url))document.execCommand(cmd,false,url);}else document.execCommand(cmd,false,null);syncRichEditor();closeComposerFormatMenu();};sub.append(b);});
+ menu.append(cut,copy,fmt,sub);document.body.append(menu);composerFormatMenu=menu;menu.style.left=Math.max(8,Math.min(rect.left,innerWidth-menu.offsetWidth-8))+"px";menu.style.top=Math.max(8,Math.min(rect.bottom+6,innerHeight-menu.offsetHeight-8))+"px";
 }
-input.addEventListener("mouseup",()=>setTimeout(showComposerFormatMenu,0));
-input.addEventListener("keyup",e=>{if(["Shift","ArrowLeft","ArrowRight","Home","End"].includes(e.key))setTimeout(showComposerFormatMenu,0);});
-document.addEventListener("mousedown",e=>{if(composerFormatMenu&&!composerFormatMenu.contains(e.target)&&e.target!==input)closeComposerFormatMenu();});
-
-
-// Категории эмодзи в стиле мессенджеров
-const emojiPanel = $("emojiPanel");
-const EMOJI_CATEGORIES = [
-  {id:"recent",icon:"◷",name:"Недавние",items:[]},
-  {id:"animated",icon:"✺",name:"Анимированные лица",items:["😀","😃","😄","😁","😆","😅","😂","🤣","🥹","😊","😍","🥰","😘","😜","🤪","🤗","🤔","😎","😭","😡"]},
-  {id:"faces",icon:"☻",name:"Эмоции",items:["😀","😃","😄","😁","😆","😅","😂","🤣","🥲","🥹","☺️","😊","😇","🙂","🙃","😉","😍","🥰","😘","😗","😋","😛","😜","🤪","🤨","🧐","🤓","😎","🥸","🤩","🥳","😏","😒","😞","😔","😟","😕","🙁","☹️","😣","😖","😫","😩","🥺","😢","😭","😤","😠","😡","🤬","🤯","😳","🥵","🥶","😱","😨","😰","😥","😓","🤗","🤔","🫣","🤭","🫢","🫡","🤫","🫠","🤥","😶","🫥","😐","😑","😬","🙄","😯","😦","😧","😮","😲","🥱","😴","🤤","😪","😵","🤐","🥴","🤢","🤮","🤧","😷","🤒","🤕"]},
-  {id:"hands",icon:"✋",name:"Жесты",items:["👋","🤚","🖐️","✋","🖖","👌","🤌","🤏","✌️","🤞","🫰","🤟","🤘","🤙","👈","👉","👆","👇","☝️","👍","👎","✊","👊","🤛","🤜","👏","🙌","👐","🤲","🤝","🙏","✍️","💅","🤳"]},
-  {id:"nature",icon:"🐾",name:"Животные и природа",items:["🐶","🐱","🐭","🐹","🐰","🦊","🐻","🐼","🐻‍❄️","🐨","🐯","🦁","🐮","🐷","🐸","🐵","🙈","🙉","🙊","🐔","🐧","🐦","🦆","🦅","🦉","🦇","🐺","🐗","🐴","🦄","🐝","🪱","🦋","🐌","🐞","🐢","🐍","🦎","🐙","🦑","🦀","🐠","🐟","🐬","🐳","🦈","🐊","🌵","🌲","🌳","🌴","🌱","🌷","🌹","🌻","🌼","🌸","🍀","🍁","🍄","🌎","🌈","☀️","🌙","⭐","⚡","🔥","❄️"]},
-  {id:"food",icon:"🍎",name:"Еда и напитки",items:["🍏","🍎","🍐","🍊","🍋","🍌","🍉","🍇","🍓","🫐","🍈","🍒","🍑","🥭","🍍","🥥","🥝","🍅","🍆","🥑","🥦","🥬","🥒","🌶️","🫑","🌽","🥕","🧄","🧅","🥔","🍠","🥐","🥯","🍞","🥖","🥨","🧀","🥚","🍳","🧈","🥞","🧇","🥓","🍗","🍖","🌭","🍔","🍟","🍕","🥪","🌮","🌯","🥗","🍝","🍜","🍲","🍛","🍣","🍱","🥟","🍤","🍙","🍚","🍘","🍥","🥠","🍦","🍧","🍨","🍩","🍪","🎂","🍰","🧁","🍫","🍬","🍭","☕","🫖","🥤","🧋","🧃","🍺","🍷"]},
-  {id:"sport",icon:"⚽",name:"Спорт",items:["⚽","🏀","🏈","⚾","🥎","🎾","🏐","🏉","🥏","🎱","🪀","🏓","🏸","🏒","🏑","🥍","🏏","🪃","🥅","⛳","🪁","🏹","🎣","🤿","🥊","🥋","🎽","🛹","🛼","⛸️","🥌","🎿","⛷️","🏂","🏋️","🤼","🤸","⛹️","🤺","🏇","🧘","🏄","🏊","🚴","🚵","🧗","🏆","🥇","🥈","🥉","🏅","🎖️"]},
-  {id:"travel",icon:"🚗",name:"Путешествия и транспорт",items:["🚗","🚕","🚙","🚌","🚎","🏎️","🚓","🚑","🚒","🚐","🛻","🚚","🚛","🚜","🛵","🏍️","🚲","🛴","🚏","🛣️","🛤️","🚦","🚥","🚧","⚓","⛵","🛶","🚤","🛳️","⛴️","🚢","✈️","🛩️","🛫","🛬","💺","🚁","🚟","🚠","🚡","🚀","🛸","🚉","🚆","🚇","🚄","🚅","🚈","🚂","🚃","🚋","🚝","🚞","🚊","🚍","🚘","🏖️","🏝️","🏕️","🏜️","🌋","⛰️","🏔️","🗻","🏰","🏯","🏟️","🎡","🎢","🎠"]},
-  {id:"objects",icon:"💡",name:"Предметы",items:["💡","🔦","🕯️","🪔","🧯","🛢️","💸","💵","💴","💶","💷","💰","💳","🪙","⚖️","🧰","🔧","🔨","⚒️","🛠️","⛏️","🪓","🔩","⚙️","🧲","🔫","💣","🧨","🔪","🗡️","⚔️","🛡️","🚬","⚰️","⚱️","🏺","🔮","📿","🧿","💎","📱","💻","⌨️","🖥️","🖨️","🖱️","🕹️","💾","💿","📷","📸","📹","🎥","📞","☎️","📺","📻","🎙️","⏰","⌚","🔋","🔌","💡","📚","📖","✏️","🖊️","📝","📌","📎","✂️","🗂️","📦","🎁","🧸","🪄","🧹","🧺","🧻","🚿","🛁","🔑","🗝️"]},
-  {id:"symbols",icon:"▣",name:"Символы",items:["❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","💔","❣️","💕","💞","💓","💗","💖","💘","💝","💟","☮️","✝️","☪️","🕉️","☸️","✡️","🔯","🕎","☯️","☦️","🛐","⛎","♈","♉","♊","♋","♌","♍","♎","♏","♐","♑","♒","♓","▶️","⏸️","⏹️","⏺️","🔀","🔁","🔂","🔼","🔽","⏫","⏬","⭕","❌","❗","❓","‼️","⁉️","➕","➖","➗","✖️","♾️","💯","🔞","🚫","♻️","⚠️","✅","❎","🔱","⚜️","🔰"]},
-  {id:"flags",icon:"⚑",name:"Флаги",items:["🏁","🚩","🎌","🏴","🏳️","🏳️‍🌈","🏳️‍⚧️","🇷🇺","🇺🇦","🇺🇸","🇬🇧","🇩🇪","🇫🇷","🇮🇹","🇪🇸","🇵🇹","🇯🇵","🇰🇷","🇨🇳","🇮🇳","🇧🇷","🇨🇦","🇦🇺","🇳🇿","🇹🇷","🇵🇱","🇳🇱","🇧🇪","🇸🇪","🇳🇴","🇫🇮","🇩🇰","🇨🇭","🇦🇹","🇬🇷","🇮🇱","🇪🇬","🇿🇦","🇲🇽","🇦🇷","🇨🇱","🇨🇴","🇸🇦","🇦🇪","🇸🇬","🇹🇭","🇻🇳","🇮🇩","🇵🇭","🇲🇾","🇵🇰","🇰🇿","🇺🇿","🇬🇪","🇦🇲","🇦🇿"]}
-];
-function appendAnimatedMessageText(target,text){
-  String(text||"").split("\n").forEach((line,lineIndex)=>{
-    if(lineIndex)target.append(document.createElement("br"));
-    let content=line,block=null;
-    if(/^>\s?/.test(content)){block=el("span","formatted-quote");content=content.replace(/^>\s?/,"");}
-    else if(/^#\s+/.test(content)){block=el("strong","formatted-heading");content=content.replace(/^#\s+/,"").toLocaleUpperCase("ru-RU");}
-    const host=block||target;
-    const re=/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|(\*\*[^*]+\*\*|__[^_]+__|~~[^~]+~~|\x60[^\x60]+\x60|\*[^*]+\*)/g;
-    let at=0,match;
-    while((match=re.exec(content))){
-      if(match.index>at)appendAnimatedPlain(host,content.slice(at,match.index));
-      if(match[1]){const a=el("a","formatted-link",match[1]);a.href=match[2];a.target="_blank";a.rel="noopener noreferrer";host.append(a);}
-      else{const token=match[3],double=/^(\*\*|__|~~)/.test(token),inner=token.slice(double?2:1,double?-2:-1);
-        const node=el(token.startsWith("**")?"strong":token.startsWith("__")?"u":token.startsWith("~~")?"s":token.charCodeAt(0)===96?"code":"em");
-        appendAnimatedPlain(node,inner);host.append(node);}
-      at=re.lastIndex;
-    }
-    if(at<content.length)appendAnimatedPlain(host,content.slice(at));
-    if(block)target.append(block);
-  });
-}
-function appendAnimatedPlain(target,text){
-  const animated=(EMOJI_CATEGORIES.find(cat=>cat.id==="animated")||{items:[]}).items.slice().sort((a,b)=>b.length-a.length);
-  let cursor=0,plain="";
-  while(cursor<text.length){const match=animated.find(emoji=>text.startsWith(emoji,cursor));if(match){if(plain){appendText(target,plain);plain="";}target.append(el("span","animated-face animated-chat-face",match));cursor+=match.length;}else{plain+=text[cursor];cursor++;}}
-  if(plain)appendText(target,plain);
-}
-let recentEmoji=[];
-try{recentEmoji=JSON.parse(localStorage.getItem("recentEmoji")||"[]");}catch(e){}
-let activeEmojiCategory="recent";
-const emojiInsert=e=>{const pos=input.selectionStart||input.value.length;input.value=input.value.slice(0,pos)+e+input.value.slice(input.selectionEnd||pos);if(richInput)richInput.innerHTML=markdownToEditorHtml(input.value);if(!(window.matchMedia&&window.matchMedia("(max-width: 768px)").matches))(richInput||input).focus();else (richInput||input).blur();input.selectionStart=input.selectionEnd=pos+e.length;autoGrow();recentEmoji=[e,...recentEmoji.filter(x=>x!==e)].slice(0,32);try{localStorage.setItem("recentEmoji",JSON.stringify(recentEmoji));}catch(err){}};
-emojiPanel.innerHTML='<div class="emoji-category-bar" id="emojiCategoryBar"></div><div class="emoji-category-content" id="emojiCategoryContent"></div>';
-const emojiCategoryBar=emojiPanel.querySelector("#emojiCategoryBar"),emojiCategoryContent=emojiPanel.querySelector("#emojiCategoryContent");
-function renderEmojiCategories(selected){
-  if(selected) activeEmojiCategory=selected;
-  emojiCategoryBar.innerHTML="";
-  EMOJI_CATEGORIES.forEach(cat=>{
-    const b=el("button","emoji-category"+(cat.id==="animated"?" emoji-category-animated":"")+(cat.id===activeEmojiCategory?" active":""));
-    b.type="button";b.textContent=cat.icon;b.title=cat.name;b.setAttribute("aria-label",cat.name);
-    b.addEventListener("click",event=>{
-      event.preventDefault();event.stopPropagation();
-      const section=emojiCategoryContent.querySelector('[data-emoji-category="'+cat.id+'"]');
-      if(section) emojiCategoryContent.scrollTo({top:section.offsetTop-emojiCategoryContent.offsetTop,behavior:"smooth"});
-      activeEmojiCategory=cat.id;
-      emojiCategoryBar.querySelectorAll(".emoji-category").forEach((node,index)=>node.classList.toggle("active",EMOJI_CATEGORIES[index].id===cat.id));
-      b.scrollIntoView({block:"nearest",inline:"nearest",behavior:"smooth"});
-    });
-    emojiCategoryBar.append(b);
-  });
-  emojiCategoryContent.innerHTML="";
-  EMOJI_CATEGORIES.forEach(cat=>{
-    const section=el("section","emoji-category-section");
-    section.dataset.emojiCategory=cat.id;
-    const heading=el("div","emoji-category-heading",cat.name);
-    const list=cat.id==="recent"?recentEmoji:cat.items;
-    const grid=el("div","emoji-grid");
-    list.forEach(e=>{const b=el("button",cat.id==="animated"?"animated-face":"",e);b.type="button";b.setAttribute("aria-label",e);b.addEventListener("click",event=>{event.stopPropagation();emojiInsert(e);});grid.append(b);});
-    if(!list.length)grid.append(el("div","emoji-empty","Недавно использованные эмодзи появятся здесь"));
-    section.append(heading,grid);emojiCategoryContent.append(section);
-  });
-}
-emojiPanel.addEventListener("click",event=>event.stopPropagation());
-emojiCategoryContent.addEventListener("scroll",()=>{
-  const sections=[...emojiCategoryContent.querySelectorAll(".emoji-category-section")];
-  let current=sections[0];
-  for(const section of sections){if(section.offsetTop-emojiCategoryContent.offsetTop<=emojiCategoryContent.scrollTop+48)current=section;else break;}
-  if(!current)return;
-  activeEmojiCategory=current.dataset.emojiCategory;
-  emojiCategoryBar.querySelectorAll(".emoji-category").forEach((node,index)=>node.classList.toggle("active",EMOJI_CATEGORIES[index].id===activeEmojiCategory));
-},{passive:true});
-renderEmojiCategories("recent");
-$("emojiBtn").addEventListener("click",e=>{e.stopPropagation();if(window.matchMedia&&window.matchMedia("(max-width: 768px)").matches)input.blur();emojiPanel.classList.toggle("show");if(emojiPanel.classList.contains("show"))renderEmojiCategories(activeEmojiCategory);});
-
-async function deleteMessage(m) {
-  if (!m || !confirm("Удалить сообщение у всех?")) return;
-  const { data, error } = await sb.rpc("delete_chat_message", { p_message_id: m.id });
-  if (error) { toast("Не удалось удалить сообщение: " + error.message); return; }
-  if (data !== true) { toast("Сообщение не удалено: нет прав или оно уже удалено"); return; }
-  removeMessage(m.id);
-}
-
+richInput?.addEventListener("mouseup",()=>setTimeout(showComposerFormatMenu,0));
+richInput?.addEventListener("keyup",e=>{if(["Shift","ArrowLeft","ArrowRight","Home","End"].includes(e.key))setTimeout(showComposerFormatMenu,0);});
+document.addEventListener("mousedown",e=>{if(composerFormatMenu&&!composerFormatMenu.contains(e.target)&&e.target!==richInput)closeComposerFormatMenu();});
 // ---------- Голосовые сообщения ----------
 const VOICE_MIMES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
 let recording = null;
