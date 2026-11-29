@@ -234,7 +234,7 @@ async function fetchMessages(chatId, before, clearedAt) {
 async function loadAll() {
   const previousChats = new Map(chats.map(c => [c.id, c]));
   const { data: rows, error } = await sb.from("chat_members")
-    .select("chat_id, user_id, pinned, archived, muted, cleared_at, last_read_at, role, can_send_messages, can_send_media, can_add_members, can_pin_messages, can_change_info, chats(id, type, title, description, photo_path, visibility, username, join_approval, history_visible, slow_mode_seconds, reactions_enabled, can_send_media, allowed_reactions, username_changed_at, created_at)");
+    .select("chat_id, user_id, pinned, archived, muted, cleared_at, last_read_at, role, can_send_messages, can_send_media, can_add_members, can_pin_messages, can_change_info, chats(id, type, title, description, photo_path, visibility, username, join_approval, history_visible, slow_mode_seconds, reactions_enabled, can_send_media, allowed_reactions, allow_polls, allow_links, protect_content, sign_messages, hide_member_list, username_changed_at, created_at)");
   if (error) { console.error(error); return; }
   const ids = [...new Set(rows.map((r) => r.chat_id))];
   const userIds = [...new Set(rows.map((r) => r.user_id).concat(me.id, [...blocked]))];
@@ -247,7 +247,7 @@ async function loadAll() {
     const others = group.filter((r) => r.user_id !== me.id);
     const clearedAt = mine.cleared_at ? new Date(mine.cleared_at).getTime() : 0;
     return {
-      id: id, type: mine.chats.type, title: mine.chats.title, description: mine.chats.description || "", visibility: mine.chats.visibility || "private", username: mine.chats.username || null, joinApproval: !!mine.chats.join_approval, historyVisible: mine.chats.history_visible !== false, slowModeSeconds: mine.chats.slow_mode_seconds || 0, canSendMedia: mine.chats.can_send_media !== false, reactionsEnabled: mine.chats.reactions_enabled !== false, allowedReactions: mine.chats.allowed_reactions || ["❤️","👍","👎","🔥","🎉","😁","😢","😡"], usernameChangedAt: mine.chats.username_changed_at || null, role: mine.role || "member", memberSettings: mine,
+      id: id, type: mine.chats.type, title: mine.chats.title, description: mine.chats.description || "", visibility: mine.chats.visibility || "private", username: mine.chats.username || null, joinApproval: !!mine.chats.join_approval, historyVisible: mine.chats.history_visible !== false, slowModeSeconds: mine.chats.slow_mode_seconds || 0, canSendMedia: mine.chats.can_send_media !== false, reactionsEnabled: mine.chats.reactions_enabled !== false, allowedReactions: mine.chats.allowed_reactions || ["❤️","👍","👎","🔥","🎉","😁","😢","😡"], allowPolls:mine.chats.allow_polls!==false, allowLinks:mine.chats.allow_links!==false, protectContent:!!mine.chats.protect_content, signMessages:!!mine.chats.sign_messages, hideMemberList:!!mine.chats.hide_member_list, usernameChangedAt: mine.chats.username_changed_at || null, role: mine.role || "member", memberSettings: mine,
       createdAt: new Date(mine.chats.created_at).getTime(),
       pinned: mine.pinned, archived: mine.archived, muted: mine.muted, clearedAt: clearedAt,
       lastRead: new Date(mine.last_read_at).getTime(),
@@ -2024,6 +2024,13 @@ function openChatSettings(c) {
     '<label>Медленный режим</label><select id="csSlow"><option value="0">Выключен</option><option value="5">5 секунд</option><option value="10">10 секунд</option><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60">1 минута</option><option value="300">5 минут</option></select>'+
     '<label class="setting-check"><input id="csMedia" type="checkbox"> Разрешить отправку медиа</label>'+
     '<label class="setting-check"><input id="csReactionsEnabled" type="checkbox"> Разрешить реакции</label>'+
+    '<div class="cs-section-title">Сообщения и контент</div>'+
+    '<label class="setting-check"><input id="csPolls" type="checkbox"> Разрешить опросы</label>'+
+    '<label class="setting-check"><input id="csLinks" type="checkbox"> Разрешить ссылки</label>'+
+    '<label class="setting-check"><input id="csProtect" type="checkbox"> Защитить контент от копирования и пересылки</label>'+
+    '<label class="setting-check" id="csSignWrap"><input id="csSign" type="checkbox"> Подписывать публикации названием канала</label>'+
+    '<label class="setting-check"><input id="csHideMembers" type="checkbox"> Скрывать список участников/подписчиков</label>'+
+    '<div class="cs-section-title">Реакции</div>'+
     '<label>Разрешённые эмодзи реакций</label><div class="reaction-grid" id="csReactions"></div>'+
     '<div class="chat-settings-error" id="csError"></div><div class="chat-settings-actions"><button type="button" id="csCancel">Отмена</button><button type="button" class="primary" id="csSave">Сохранить</button></div>';
   overlay.append(dialog); document.body.append(overlay);
@@ -2033,6 +2040,7 @@ function openChatSettings(c) {
   $c("csApproval").checked=!!c.joinApproval; $c("csHistory").checked=c.historyVisible!==false;
   $c("csSlow").value=String(c.slowModeSeconds||0); $c("csMedia").checked=c.canSendMedia!==false;
   $c("csReactionsEnabled").checked=c.reactionsEnabled!==false;
+  $c("csPolls").checked=c.allowPolls!==false;$c("csLinks").checked=c.allowLinks!==false;$c("csProtect").checked=!!c.protectContent;$c("csSign").checked=!!c.signMessages;$c("csHideMembers").checked=!!c.hideMemberList;$c("csSignWrap").hidden=c.type!=="channel";
   CHAT_REACTION_CHOICES.forEach(emoji=>{const label=el("label");const cb=el("input");cb.type="checkbox";cb.value=emoji;cb.checked=(c.allowedReactions||[]).includes(emoji);label.append(cb,document.createTextNode(emoji));$c("csReactions").append(label);});
   $c("csVisibility").addEventListener("change",()=>{$c("csUsername").placeholder=$c("csVisibility").value==="public"?"Обязательно, 5–32 символа":"Необязательно";});
   $c("csCancel").onclick=()=>overlay.remove();
@@ -2042,7 +2050,7 @@ function openChatSettings(c) {
     const button=$c("csSave"),username=$c("csUsername").value.trim().toLowerCase();
     button.disabled=true;button.textContent="Сохраняем…";$c("csError").textContent="";
     try{
-      const {error}=await sb.rpc("update_chat_settings",{p_chat_id:c.id,p_title:$c("csTitle").value.trim(),p_description:$c("csDescription").value,p_username:username,p_visibility:$c("csVisibility").value,p_join_approval:$c("csApproval").checked,p_history_visible:$c("csHistory").checked,p_slow_mode_seconds:Number($c("csSlow").value),p_reactions_enabled:$c("csReactionsEnabled").checked,p_can_send_media:$c("csMedia").checked,p_allowed_reactions:[...$c("csReactions").querySelectorAll("input:checked")].map(x=>x.value)});
+      const {error}=await sb.rpc("update_chat_settings",{p_chat_id:c.id,p_title:$c("csTitle").value.trim(),p_description:$c("csDescription").value,p_username:username,p_visibility:$c("csVisibility").value,p_join_approval:$c("csApproval").checked,p_history_visible:$c("csHistory").checked,p_slow_mode_seconds:Number($c("csSlow").value),p_reactions_enabled:$c("csReactionsEnabled").checked,p_can_send_media:$c("csMedia").checked,p_allowed_reactions:[...$c("csReactions").querySelectorAll("input:checked")].map(x=>x.value),p_allow_polls:$c("csPolls").checked,p_allow_links:$c("csLinks").checked,p_protect_content:$c("csProtect").checked,p_sign_messages:$c("csSign").checked,p_hide_member_list:$c("csHideMembers").checked});
       if(error)throw error;
       const photo=$c("csPhoto").files[0];
       if(photo){
@@ -2085,6 +2093,7 @@ function refreshInfo() {
   const profileTabs = $("chatContentTabs");
   if (profileTabs) {
     profileTabs.style.display = "flex";
+    const memberLabel=$("profileMembersTab"); if(memberLabel) memberLabel.textContent=c.type==="channel"?"Подписчики":"Участники";
     const membersTab=$("profileMembersTab");if(membersTab)membersTab.hidden=!["group","channel"].includes(c.type);
     const memberTab = $("profileMembersTab");
     if (memberTab) memberTab.textContent = c.type === "channel" ? "Подписчики" : "Участники";
