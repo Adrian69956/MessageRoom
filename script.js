@@ -1614,7 +1614,7 @@ async function toggleMessageReaction(m,emoji){
 function messageMenu(x,y,id){
   const c=currentChat(),m=c&&c.messages.find(k=>k.id===id);if(!m)return;
   const mine=m.sender_id===me.id;
-  const staff=!!(window.appStatus&&(window.appStatus.is_owner||window.appStatus.is_admin_role||window.appStatus.is_moderator));
+  const staff=!!(window.appStatus&&(window.appStatus.is_owner||window.appStatus.is_admin_role||window.appStatus.is_moderator))||["owner","admin"].includes(c.role);
   showCtx(x,y,[
     canWrite(c)&&{label:"Ответить",icon:ICONS.reply,action:()=>startReply(m)},
     {label:"Копировать текст",icon:ICONS.copy,action:()=>copyText(m.text||"","Текст скопирован")},
