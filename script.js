@@ -2879,11 +2879,23 @@ function initCallUI() {
   $("callCamera").addEventListener("click", toggleCallCamera);
   $("callFlip").addEventListener("click", flipCallCamera);
   $("callShare").addEventListener("click", toggleCallScreenShare);
+  callUi.stage.querySelectorAll(".call-participant").forEach(participant=>participant.addEventListener("click",event=>{
+    if(event.target.closest(".call-focus-back")||!callUi.stage.classList.contains("video-layout"))return;
+    callUi.stage.classList.add("focused");callUi.stage.dataset.focus=participant.classList.contains("local-participant")?"local":"remote";
+    const back=callUi.stage.querySelector(".call-focus-back");if(back)back.hidden=false;
+  }));
+  const back=document.createElement("button");back.type="button";back.className="call-focus-back";back.textContent="← Назад";back.hidden=true;
+  back.addEventListener("click",event=>{event.stopPropagation();callUi.stage.classList.remove("focused");delete callUi.stage.dataset.focus;back.hidden=true;});callUi.stage.append(back);
   const mini = document.createElement("button");
   mini.id = "callMini"; mini.type = "button"; mini.className = "call-mini"; mini.hidden = true;
   mini.innerHTML = '<span class="call-mini-avatar">☎</span><span class="call-mini-meta"><b id="callMiniName">Звонок</b><small id="callMiniTime">Соединение…</small></span><span class="call-mini-end" title="Сбросить">☎</span>';
   document.body.append(mini);
+  let drag=null,wasDragged=false;
+  mini.addEventListener("pointerdown",e=>{if(e.target.closest(".call-mini-end")||innerWidth<769)return;const r=mini.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:r.left,top:r.top,id:e.pointerId};wasDragged=false;mini.setPointerCapture(e.pointerId);});
+  mini.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>5)wasDragged=true;if(!wasDragged)return;mini.style.left=Math.max(8,Math.min(innerWidth-mini.offsetWidth-8,drag.left+dx))+"px";mini.style.top=Math.max(8,Math.min(innerHeight-mini.offsetHeight-8,drag.top+dy))+"px";mini.style.right="auto";mini.style.bottom="auto";});
+  mini.addEventListener("pointerup",()=>{drag=null;});
   mini.addEventListener("click", event => {
+    if(wasDragged){wasDragged=false;event.preventDefault();return;}
     if (event.target.closest(".call-mini-end")) endCall(true, "hangup");
     else { callUi.overlay.hidden = false; mini.hidden = true; }
   });
@@ -2903,7 +2915,7 @@ function showCallUI(status, incoming) {
   callUi.stage.classList.toggle("video-layout", videoCall);
   const hasLocalVideo = !!(activeCall && activeCall.localStream && activeCall.localStream.getVideoTracks().length);
   callUi.remoteVideo.style.display = videoCall ? "block" : "none";
-  callUi.localVideo.style.display = videoCall && hasLocalVideo ? "block" : "none";
+  callUi.localVideo.style.display = videoCall && (hasLocalVideo || !!(activeCall&&activeCall.screenStream)) ? "block" : "none";
   callUi.remoteAudio.style.display = "block";
   callUi.avatar.style.display = videoCall ? "none" : "grid";
   callUi.localAvatar.style.display = videoCall && !hasLocalVideo ? "grid" : "none";
@@ -3003,25 +3015,29 @@ async function logCallMessage(call) {
     if(!error&&data)addMessage(data,true); else if(error)console.warn("Call history:",error.message);
   } catch(error){console.warn("Call history:",error);}
 }
+async async function stopCallScreenShare(call){
+  if(!call||!call.screenStream)return;
+  const camera=call.localStream&&call.localStream.getVideoTracks()[0];
+  const sender=call.peer.getSenders().find(item=>item.track&&item.track.kind==="video");
+  if(sender)await sender.replaceTrack(camera||null);
+  call.screenStream.getTracks().forEach(track=>track.stop());call.screenStream=null;
+  callUi.localVideo.srcObject=call.localStream;
+  if(camera)camera.enabled=true;
+  callUi.camera.classList.remove("is-off");callUi.camera.title="Выключить камеру";
+  callUi.share.classList.remove("is-off");callUi.share.title="Демонстрация экрана";
+}
 async function toggleCallScreenShare() {
   const call=activeCall;
   if(!call||!call.peer||!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){toast("Демонстрация экрана недоступна в этом браузере или на этом устройстве");return;}
   try {
-    if(call.screenStream){
-      const camera=call.localStream&&call.localStream.getVideoTracks()[0];
-      const sender=call.peer.getSenders().find(item=>item.track&&item.track.kind==="video");
-      if(sender)await sender.replaceTrack(camera||null);
-      call.screenStream.getTracks().forEach(track=>track.stop());call.screenStream=null;
-      callUi.localVideo.srcObject=call.localStream;
-      callUi.share.classList.remove("is-off");callUi.share.title="Демонстрация экрана";
-      return;
-    }
+    if(call.screenStream){await stopCallScreenShare(call);return;}
     const stream=await navigator.mediaDevices.getDisplayMedia({video:true});
+    const camera=call.localStream&&call.localStream.getVideoTracks()[0];if(camera)camera.enabled=false;
     const track=stream.getVideoTracks()[0];
     let sender=call.peer.getSenders().find(item=>item.track&&item.track.kind==="video");
     if(!sender){sender=call.peer.addTrack(track,stream);const offer=await call.peer.createOffer();await call.peer.setLocalDescription(offer);await sendCallSignal(call,"renegotiate",{description:call.peer.localDescription.toJSON()});}
     else await sender.replaceTrack(track);
-    call.screenStream=stream;callUi.localVideo.srcObject=stream;call.acceptedKind="video";callUi.share.classList.add("is-off");callUi.share.title="Остановить демонстрацию";showCallUI("Демонстрация экрана",false);
+    call.screenStream=stream;callUi.localVideo.srcObject=stream;call.acceptedKind="video";callUi.camera.classList.add("is-off");callUi.camera.title="Камера выключена во время демонстрации";callUi.share.classList.add("is-off");callUi.share.title="Остановить демонстрацию";showCallUI("Демонстрация экрана",false);
     track.addEventListener("ended",()=>{if(activeCall===call&&call.screenStream)toggleCallScreenShare();},{once:true});
   } catch(error){if(error.name!=="NotAllowedError")toast("Не удалось начать демонстрацию экрана");}
 }
@@ -3081,6 +3097,16 @@ async function acquireCallMedia(kind, facingMode) {
     video: kind === "video" ? { facingMode: facingMode || "user", width: { ideal: 1280 }, height: { ideal: 720 } } : false
   });
 }
+function updateCallSpeakingUI(call){
+  const stage=callUi&&callUi.stage;if(!stage)return;
+  stage.querySelector(".remote-participant")?.classList.toggle("speaking",!!call.remoteSpeaking);
+  stage.querySelector(".local-participant")?.classList.toggle("speaking",!!call.localSpeaking);
+}
+function watchLocalSpeech(call,track){
+  try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ctx=callAudioContext||new AC(),src=ctx.createMediaStreamSource(new MediaStream([track])),an=ctx.createAnalyser();an.fftSize=512;src.connect(an);const data=new Uint8Array(an.fftSize);
+    const poll=()=>{if(activeCall!==call||track.readyState==="ended")return;an.getByteTimeDomainData(data);let energy=0;for(let i=0;i<data.length;i++){const v=(data[i]-128)/128;energy+=v*v;}call.localSpeaking=Math.sqrt(energy/data.length)>0.035;updateCallSpeakingUI(call);call.localSpeechFrame=requestAnimationFrame(poll);};poll();call.localSpeechContext=ctx;
+  }catch(_){}
+}
 function watchRemoteSpeech(call,track) {
   try {
     const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;
@@ -3092,6 +3118,7 @@ function watchRemoteSpeech(call,track) {
       for(let i=0;i<data.length;i++){const value=(data[i]-128)/128;energy+=value*value;}
       call.remoteSpeaking=Math.sqrt(energy/data.length)>0.035;
       if(callUi)callUi.overlay.querySelector(".call-panel").classList.toggle("speaking",call.remoteSpeaking);
+      updateCallSpeakingUI(call);
       const mini=$("callMini"); if(mini)mini.classList.toggle("speaking",call.remoteSpeaking);
       call.speechFrame=requestAnimationFrame(poll);
     };
@@ -3145,6 +3172,7 @@ function createCallPeer(call) {
     }
   };
   call.localStream.getTracks().forEach(track => pc.addTrack(track, call.localStream));
+  const localAudio=call.localStream.getAudioTracks()[0];if(localAudio)watchLocalSpeech(call,localAudio);
   return pc;
 }
 async function startCall(kind) {
@@ -3306,9 +3334,10 @@ function toggleCallOutput() {
   callUi.output.classList.toggle("is-off", muted);
   callUi.output.title = muted ? "Включить звук" : "Выключить звук";
 }
-async function toggleCallCamera() {
+async async function toggleCallCamera() {
   const call = activeCall;
   if (!call || !call.localStream) return;
+  if(call.screenStream){await stopCallScreenShare(call);return;}
   let track = call.localStream.getVideoTracks()[0];
   if (!track) {
     try {
@@ -3332,9 +3361,9 @@ async function toggleCallCamera() {
     callUi.camera.title = track.enabled ? "Выключить камеру" : "Включить камеру";
   }
 }
-async function flipCallCamera() {
+async async function flipCallCamera() {
   const call = activeCall;
-  if (!call || call.kind !== "video" || !call.localStream) return;
+  if (!call || !call.localStream) return;
   try {
     const nextMode = call.facingMode === "user" ? "environment" : "user";
     const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: nextMode } }, audio: false });
