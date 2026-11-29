@@ -110,6 +110,7 @@ const chatList = $("chatList"), archiveList = $("archiveList");
 const search = $("search");
 const messagesBox = $("messages");
 const input = $("messageInput");
+const richInput = $("messageRichInput");
 const headAvatar = $("headAvatar"), headName = $("headName"), headStatus = $("headStatus");
 const ctxMenu = $("ctxMenu"), mainMenu = $("mainMenu");
 const composer = $("composer"), composeBar = $("composeBar"), readonlyBar = $("readonlyBar");
@@ -636,7 +637,7 @@ function openChat(id) {
     $("railFeed").classList.remove("active");
     document.querySelector('.rail-btn[data-rail="scrChats"]').classList.add("active");
   }
-  if (currentId !== id) { cancelCompose(); input.value = ""; autoGrow(); }
+  if (currentId !== id) { cancelCompose(); input.value = ""; if(richInput) richInput.innerHTML=""; autoGrow(); }
   currentId = id;
   const c = currentChat();
   unreadFrom = c && unreadCount(c) ? c.lastRead : 0;
@@ -647,7 +648,7 @@ function openChat(id) {
   renderChatList();
   refreshInfo();
   markRead(true);
-  if (window.innerWidth > 768) input.focus();
+  if (window.innerWidth > 768) (richInput || input).focus();
 }
 function closeChat() {
   currentId = null; unreadFrom = 0;
@@ -664,17 +665,17 @@ async function markRead(force = false) {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) { markRead(); touchPresence(); } });
 
 // ---------- Поле ввода: отправка, ответ, правка ----------
-function autoGrow() { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 180) + "px"; input.style.overflowY = input.scrollHeight > 180 ? "auto" : "hidden"; }
+function autoGrow() { const target = richInput || input; target.style.height = "auto"; target.style.height = Math.min(target.scrollHeight, 180) + "px"; target.style.overflowY = target.scrollHeight > 180 ? "auto" : "hidden"; }
 function showComposeBar(kind, m) {
   $("cbIcon").innerHTML = kind === "edit" ? ICONS.edit : ICONS.reply;
   $("cbTitle").textContent = kind === "edit" ? "Редактирование" : "В ответ " + (m.sender_id === me.id ? "себе" : nameOf(m.sender_id));
   $("cbText").textContent = m.text || "🎤 Голосовое сообщение";
   composeBar.classList.add("show");
 }
-function startReply(m) { editing = null; replyTo = m; showComposeBar("reply", m); input.focus(); }
-function startEdit(m) { replyTo = null; editing = m; showComposeBar("edit", m); input.value = m.text; autoGrow(); input.focus(); }
+function startReply(m) { editing = null; replyTo = m; showComposeBar("reply", m); (richInput || input).focus(); }
+function startEdit(m) { replyTo = null; editing = m; showComposeBar("edit", m); input.value = m.text; if(richInput) richInput.innerHTML = markdownToEditorHtml(m.text||""); autoGrow(); (richInput || input).focus(); }
 function cancelCompose() {
-  if (editing) { input.value = ""; autoGrow(); }
+  if (editing) { input.value = ""; if(richInput) richInput.innerHTML=""; autoGrow(); }
   replyTo = null; editing = null; composeBar.classList.remove("show");
 }
 $("cbClose").addEventListener("click", cancelCompose);
@@ -1179,7 +1180,7 @@ async function sendMessage() {
         first=false;URL.revokeObjectURL(item.previewUrl);pendingChatFiles.shift();pendingChatFile=pendingChatFiles[0]?.file||null;updateQueuedVideoFormat();renderPendingChatFiles();
       }
       clearPendingChatFile();
-      input.value = ""; autoGrow(); cancelCompose();
+      input.value = ""; if(richInput) richInput.innerHTML=""; autoGrow(); cancelCompose();
       $("emojiPanel").classList.remove("show");
       input.focus(); unreadFrom = 0;
     } finally {
@@ -1189,7 +1190,7 @@ async function sendMessage() {
   }
   if (editing) {
     const m = editing;
-    cancelCompose(); input.value = ""; autoGrow();
+    cancelCompose(); input.value = ""; if(richInput) richInput.innerHTML=""; autoGrow();
     if (text === m.text) return;
     const edited = new Date().toISOString();
     const { error } = await sb.from("messages").update({ text: text, edited_at: edited }).eq("id", m.id);
@@ -1232,6 +1233,52 @@ input.addEventListener("keydown", (e) => {
   }
 });
 input.addEventListener("input", () => { autoGrow(); sendTyping(); });
+
+function editorNodeToMarkdown(node) {
+  if(node.nodeType===Node.TEXT_NODE) return node.nodeValue||"";
+  if(node.nodeType!==Node.ELEMENT_NODE) return "";
+  const tag=node.tagName.toLowerCase();
+  const body=Array.from(node.childNodes).map(editorNodeToMarkdown).join("");
+  if(tag==="br") return "\n";
+  if(tag==="b"||tag==="strong") return "**"+body+"**";
+  if(tag==="i"||tag==="em") return "*"+body+"*";
+  if(tag==="u") return "__"+body+"__";
+  if(tag==="s"||tag==="strike"||tag==="del") return "~~"+body+"~~";
+  if(tag==="a") return "["+body+"]("+(node.getAttribute("href")||"")+")";
+  if(tag==="div"||tag==="p") return body+"\n";
+  return body;
+}
+function markdownToEditorHtml(value) {
+  const escaped=String(value||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  return escaped.replace(/\*\*(.+?)\*\*/gs,"<strong>$1</strong>").replace(/\*(.+?)\*/gs,"<em>$1</em>").replace(/__(.+?)__/gs,"<u>$1</u>").replace(/~~(.+?)~~/gs,"<s>$1</s>").replace(/\n/g,"<br>");
+}
+function syncRichEditor() {
+  if(!richInput)return;
+  input.value=Array.from(richInput.childNodes).map(editorNodeToMarkdown).join("").replace(/\n$/,"").slice(0,4000);
+  autoGrow(); sendTyping();
+}
+if(richInput){
+  richInput.addEventListener("input",syncRichEditor);
+  richInput.addEventListener("keydown",e=>{
+    if(e.key==="Enter"&&!e.isComposing){
+      const local=getChatPrefs(currentId||"").enterSend;
+      const send=local===undefined?(prefs.enterSend?!e.shiftKey:(e.ctrlKey||e.metaKey)):(local?!e.shiftKey:(e.ctrlKey||e.metaKey));
+      if(send){e.preventDefault();sendMessage();}
+    }else if(e.key==="Escape")cancelCompose();
+    else if(e.key==="ArrowUp"&&!input.value){const c=currentChat();const mine=c&&[...c.messages].reverse().find(m=>m.sender_id===me.id&&m.text);if(mine){e.preventDefault();startEdit(mine);}}
+  });
+  richInput.addEventListener("paste",e=>{e.preventDefault();const t=(e.clipboardData||window.clipboardData).getData("text/plain");document.execCommand("insertText",false,t);});
+  document.querySelectorAll("[data-rich-command]").forEach(btn=>{
+    btn.addEventListener("mousedown",e=>e.preventDefault());
+    btn.addEventListener("click",()=>{
+      const cmd=btn.dataset.richCommand;
+      if(cmd==="createLink"){const url=prompt("Введите ссылку (https://)");if(!url||!/^https?:\/\//i.test(url))return;document.execCommand("createLink",false,url);}
+      else document.execCommand(cmd,false,null);
+      richInput.focus();syncRichEditor();
+    });
+  });
+}
+
 // Context menu for selected composer text.
 let composerFormatMenu=null;
 function closeComposerFormatMenu(){if(composerFormatMenu){composerFormatMenu.remove();composerFormatMenu=null;}}
