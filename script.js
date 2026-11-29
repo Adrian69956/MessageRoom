@@ -1182,7 +1182,7 @@ async function sendMessage() {
       clearPendingChatFile();
       input.value = ""; if(richInput) richInput.innerHTML=""; autoGrow(); cancelCompose();
       $("emojiPanel").classList.remove("show");
-      input.focus(); unreadFrom = 0;
+      (richInput || input).focus(); unreadFrom = 0;
     } finally {
       $("sendBtn").disabled = false;
     }
@@ -1201,13 +1201,13 @@ async function sendMessage() {
   }
   const row = { chat_id: c.id, text: text };
   if (replyTo) row.reply_to = replyTo.id;
-  input.value = ""; autoGrow(); cancelCompose();
+  input.value = ""; if(richInput) richInput.innerHTML=""; autoGrow(); cancelCompose();
   $("emojiPanel").classList.remove("show");
-  input.focus();
+  (richInput || input).focus();
   unreadFrom = 0;
   const { data, error } = await sb.from("messages").insert(row).select().single();
   if (error) {
-    input.value = text; autoGrow();
+    input.value = text; if(richInput) richInput.innerHTML=markdownToEditorHtml(text); autoGrow();
     toast(error.code === "42501" && c.type === "private" ? "Не удалось отправить: пользователь ограничил круг собеседников" : "Не отправилось: " + error.message);
     return;
   }
@@ -1363,7 +1363,7 @@ function appendAnimatedPlain(target,text){
 let recentEmoji=[];
 try{recentEmoji=JSON.parse(localStorage.getItem("recentEmoji")||"[]");}catch(e){}
 let activeEmojiCategory="recent";
-const emojiInsert=e=>{const pos=input.selectionStart||input.value.length;input.value=input.value.slice(0,pos)+e+input.value.slice(input.selectionEnd||pos);if(!(window.matchMedia&&window.matchMedia("(max-width: 768px)").matches))input.focus();else input.blur();input.selectionStart=input.selectionEnd=pos+e.length;autoGrow();recentEmoji=[e,...recentEmoji.filter(x=>x!==e)].slice(0,32);try{localStorage.setItem("recentEmoji",JSON.stringify(recentEmoji));}catch(err){}};
+const emojiInsert=e=>{const pos=input.selectionStart||input.value.length;input.value=input.value.slice(0,pos)+e+input.value.slice(input.selectionEnd||pos);if(richInput)richInput.innerHTML=markdownToEditorHtml(input.value);if(!(window.matchMedia&&window.matchMedia("(max-width: 768px)").matches))(richInput||input).focus();else (richInput||input).blur();input.selectionStart=input.selectionEnd=pos+e.length;autoGrow();recentEmoji=[e,...recentEmoji.filter(x=>x!==e)].slice(0,32);try{localStorage.setItem("recentEmoji",JSON.stringify(recentEmoji));}catch(err){}};
 emojiPanel.innerHTML='<div class="emoji-category-bar" id="emojiCategoryBar"></div><div class="emoji-category-content" id="emojiCategoryContent"></div>';
 const emojiCategoryBar=emojiPanel.querySelector("#emojiCategoryBar"),emojiCategoryContent=emojiPanel.querySelector("#emojiCategoryContent");
 function renderEmojiCategories(selected){
@@ -1707,7 +1707,7 @@ async function leaveChat(c){
   closeInfo();toast("Вы вышли из "+label);
 }
 async function clearChat(c, removeFromList) {
-  if (isSystemChat(c)) { toast("Этот чат нельзя удалить или очистить"); return; }
+  if (isSystemChat(c) || c.type === "saved") { toast("Этот чат нельзя удалить или очистить"); return; }
   const text = removeFromList ? "Удалить чат «" + chatTitle(c) + "»? Он исчезнет только у вас и вернётся, если придёт новое сообщение."
     : "Очистить историю чата у себя?";
   if (!confirm(text)) return;
@@ -1838,7 +1838,7 @@ function chatMenuFor(x, y, c) {
     { label: c.archived ? "Вернуть из архива" : "В архив", icon: ICONS.archI, action: () => setChatFlag(c, "archived", !c.archived) },
     { label: c.muted ? "Включить уведомления" : "Выключить уведомления", icon: c.muted ? ICONS.bell : ICONS.bellOff, action: () => setChatFlag(c, "muted", !c.muted) },
     unreadCount(c) > 0 && { label: "Отметить как прочитанное", icon: ICONS.read, action: () => markChatRead(c) },
-    !isSystemChat(c) && { label: "Удалить чат", icon: ICONS.trash, danger: true, action: () => clearChat(c, true) }
+    !isSystemChat(c) && c.type !== "saved" && { label: "Удалить чат", icon: ICONS.trash, danger: true, action: () => clearChat(c, true) }
   ]);
 }
 function onLongPress(container, selector, callback) {
