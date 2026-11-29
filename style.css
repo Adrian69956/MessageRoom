@@ -1382,3 +1382,39 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
   50%{transform:translateY(0) scale(1.04) rotate(4deg)}
   75%{transform:translateY(-1px) scale(1.1) rotate(-2deg)}
 }
+
+
+/* Animated emoji in chat messages */
+.animated-chat-face{display:inline-block;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;transform-origin:50% 75%;animation:chat-emoji-bounce 1.65s ease-in-out infinite;will-change:transform}
+.animated-chat-face:nth-child(3n){animation-name:chat-emoji-wiggle;animation-duration:1.3s}
+.animated-chat-face:nth-child(3n+1){animation-delay:-.6s}
+@keyframes chat-emoji-bounce{0%,100%{transform:translateY(0) scale(1)}35%{transform:translateY(-3px) scale(1.12)}65%{transform:translateY(0) scale(.98)}}
+@keyframes chat-emoji-wiggle{0%,100%{transform:rotate(0) scale(1)}25%{transform:rotate(-9deg) scale(1.08)}75%{transform:rotate(9deg) scale(1.08)}}
+
+/* Creator dashboard */
+.creator-window{width:min(560px,96vw);max-height:90vh;overflow:auto}
+.creator-caption{color:var(--text-muted);font-size:13px;margin:0 0 16px}
+.creator-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.creator-actions button{min-width:0;text-align:left;padding:15px;border:1px solid var(--border);border-radius:14px;background:var(--bg-2);color:var(--text);cursor:pointer}
+.creator-actions button:hover{border-color:var(--accent);background:var(--grad-soft)}
+.creator-actions strong,.creator-actions small{display:block}
+.creator-actions strong{font-size:14px;margin-bottom:6px}
+.creator-actions small{font-size:12px;line-height:1.45;color:var(--text-muted)}
+@media(max-width:768px){
+ .settings.admin,.staff-tools,.support-window,.creator-window{width:100%;max-width:none;max-height:100dvh;height:100dvh;border-radius:0;padding:14px 12px calc(18px + env(safe-area-inset-bottom));overflow-y:auto}
+ #adminOverlay,#staffToolsOverlay,#supportOverlay,#creatorOverlay,#journalOverlay{padding:0;align-items:stretch}
+ .settings-head{position:sticky;top:0;z-index:5;background:var(--panel);padding:8px 0 12px}
+ .admin-user{flex-wrap:wrap;gap:8px}
+ .admin-user .chat-info{min-width:0;flex:1 1 65%}
+ .admin-user button{flex:1 1 calc(50% - 8px);min-height:42px}
+ .support-staff-layout{display:flex;flex-direction:column;gap:10px}
+ .support-staff-layout #supportStaffTickets{display:flex;flex-direction:row;max-height:none;overflow-x:auto;overflow-y:hidden;padding-bottom:5px;scroll-snap-type:x proximity}
+ .support-staff-layout #supportStaffTickets .support-ticket{min-width:220px;max-width:80vw;scroll-snap-align:start}
+ .support-messages{max-height:34dvh;min-height:120px}
+ .support-compose{position:sticky;bottom:0;background:var(--panel);padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+ .support-compose textarea{min-height:64px}
+ .support-compose button,.support-compose input{min-height:40px}
+ .support-category-tabs{position:sticky;top:48px;z-index:3;background:var(--panel);padding:6px 0}
+ .creator-actions{grid-template-columns:1fr}
+ .creator-actions button{padding:14px}
+}
