@@ -1315,3 +1315,6 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
  .emoji-grid button{min-height:40px;font-size:26px}
  .message-emoji-picker{grid-template-columns:repeat(7,minmax(0,1fr))}
 }
+.emoji-category{filter:grayscale(1) brightness(0);font-weight:500}
+.emoji-category.emoji-category-animated{filter:none;color:var(--accent)!important;animation:emoji-float 1.8s ease-in-out infinite}
+.emoji-category.active{filter:none}
