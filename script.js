@@ -3175,6 +3175,17 @@ async function handleCallSignal(chatId, signal) {
     await flushCallCandidates(call);
     showCallUI("Соединение…", false);
     setCallStatus("Соединение…");
+  } else if (signal.type === "renegotiate" && call.peer) {
+    await call.peer.setRemoteDescription(new RTCSessionDescription(signal.description));
+    const answer = await call.peer.createAnswer();
+    await call.peer.setLocalDescription(answer);
+    await sendCallSignal(call, "renegotiate-answer", { description: call.peer.localDescription.toJSON(), kind: "video" });
+    call.acceptedKind = "video";
+    showCallUI("На связи", false);
+  } else if (signal.type === "renegotiate-answer" && call.peer) {
+    await call.peer.setRemoteDescription(new RTCSessionDescription(signal.description));
+    call.acceptedKind = "video";
+    showCallUI("На связи", false);
   } else if (signal.type === "candidate") {
     const candidate = new RTCIceCandidate(signal.candidate);
     if (call.peer && call.peer.remoteDescription) await call.peer.addIceCandidate(candidate);
@@ -3256,13 +3267,31 @@ function toggleCallOutput() {
   callUi.output.classList.toggle("is-off", muted);
   callUi.output.title = muted ? "Включить звук" : "Выключить звук";
 }
-function toggleCallCamera() {
-  if (!activeCall || !activeCall.localStream) return;
-  const track = activeCall.localStream.getVideoTracks()[0];
-  if (!track) return;
-  track.enabled = !track.enabled;
-  callUi.camera.classList.toggle("is-off", !track.enabled);
-  callUi.camera.title = track.enabled ? "Выключить камеру" : "Включить камеру";
+async function toggleCallCamera() {
+  const call = activeCall;
+  if (!call || !call.localStream) return;
+  let track = call.localStream.getVideoTracks()[0];
+  if (!track) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: call.facingMode || "user" }, audio: false });
+      track = stream.getVideoTracks()[0];
+      call.localStream.addTrack(track);
+      call.peer.addTrack(track, call.localStream);
+      callUi.localVideo.srcObject = call.localStream;
+      const offer = await call.peer.createOffer();
+      await call.peer.setLocalDescription(offer);
+      await sendCallSignal(call, "renegotiate", { description: call.peer.localDescription.toJSON() });
+      call.acceptedKind = "video";
+      showCallUI("Подключаем видео…", false);
+    } catch (error) {
+      toast("Не удалось включить камеру");
+      return;
+    }
+  } else {
+    track.enabled = !track.enabled;
+    callUi.camera.classList.toggle("is-off", !track.enabled);
+    callUi.camera.title = track.enabled ? "Выключить камеру" : "Включить камеру";
+  }
 }
 async function flipCallCamera() {
   const call = activeCall;
