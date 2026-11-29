@@ -1644,3 +1644,5 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 @media(min-width:701px){.call-video-stage.video-layout .call-participant{max-width:50%}}
 
 .call-control.accept:after,.call-control.danger:after{content:none!important}
+
+@media(max-width:768px){.call-mini{top:auto!important;bottom:calc(78px + env(safe-area-inset-bottom))!important;left:12px!important;right:12px!important;width:auto!important;max-width:calc(100vw - 24px);z-index:1100}}
