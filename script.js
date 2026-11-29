@@ -3066,7 +3066,11 @@ function createCallPeer(call) {
   call.remoteStream = new MediaStream();
   pc.onicecandidate = event => {
     if (event.candidate && activeCall === call) {
-      sendCallSignal(call, "candidate", { candidate: event.candidate.toJSON() }).catch(error => console.warn("ICE send failed:", error));
+      const candidate = event.candidate.toJSON();
+      if (call.role === "caller" && !call.offerSent) {
+        call.queuedCandidates = call.queuedCandidates || [];
+        call.queuedCandidates.push(candidate);
+      } else sendCallSignal(call, "candidate", { candidate }).catch(error => console.warn("ICE send failed:", error));
     }
   };
   pc.ontrack = event => {
@@ -3113,6 +3117,9 @@ async function startCall(kind) {
     const offer = await call.peer.createOffer();
     await call.peer.setLocalDescription(offer);
     await sendCallSignal(call, "offer", { description: call.peer.localDescription.toJSON(), kind });
+    call.offerSent = true;
+    for (const candidate of (call.queuedCandidates || [])) await sendCallSignal(call, "candidate", { candidate });
+    call.queuedCandidates = [];
     if (activeCall !== call) return;
     setCallStatus("Вызов…");
     const callId = call.id;
