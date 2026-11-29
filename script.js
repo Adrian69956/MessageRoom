@@ -1201,7 +1201,7 @@ const EMOJI_CATEGORIES = [
 let recentEmoji=[];
 try{recentEmoji=JSON.parse(localStorage.getItem("recentEmoji")||"[]");}catch(e){}
 let activeEmojiCategory="recent";
-const emojiInsert=e=>{const pos=input.selectionStart||input.value.length;input.value=input.value.slice(0,pos)+e+input.value.slice(input.selectionEnd||pos);input.focus();input.selectionStart=input.selectionEnd=pos+e.length;autoGrow();recentEmoji=[e,...recentEmoji.filter(x=>x!==e)].slice(0,32);try{localStorage.setItem("recentEmoji",JSON.stringify(recentEmoji));}catch(err){}};
+const emojiInsert=e=>{const pos=input.selectionStart||input.value.length;input.value=input.value.slice(0,pos)+e+input.value.slice(input.selectionEnd||pos);if(!(window.matchMedia&&window.matchMedia("(max-width: 768px)").matches))input.focus();else input.blur();input.selectionStart=input.selectionEnd=pos+e.length;autoGrow();recentEmoji=[e,...recentEmoji.filter(x=>x!==e)].slice(0,32);try{localStorage.setItem("recentEmoji",JSON.stringify(recentEmoji));}catch(err){}};
 emojiPanel.innerHTML='<div class="emoji-category-bar" id="emojiCategoryBar"></div><div class="emoji-category-content" id="emojiCategoryContent"></div>';
 const emojiCategoryBar=emojiPanel.querySelector("#emojiCategoryBar"),emojiCategoryContent=emojiPanel.querySelector("#emojiCategoryContent");
 function renderEmojiCategories(selected){
