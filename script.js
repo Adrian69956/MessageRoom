@@ -1199,7 +1199,10 @@ function showComposerFormatMenu(){
   copy.onclick=()=>{copyText(input.value.slice(input.selectionStart,input.selectionEnd),"Текст скопирован");closeComposerFormatMenu();};
   const sub=el("div","selection-format-submenu");sub.hidden=true;
   const choices=[["Жирный","**","**"],["Курсив","*","*"],["Моноширинный","\\x60","\\x60"],["Цитата","",""],["Ссылка","",""],["Заголовок","",""],["Подчёркнутый","__","__"],["Зачёркнутый","~~","~~"],["Обычный","",""]];
-  format.onclick=()=>{sub.hidden=!sub.hidden;menu.classList.toggle("format-open",!sub.hidden);};
+  format.onclick=()=>{
+    sub.hidden=!sub.hidden;menu.classList.toggle("format-open",!sub.hidden);
+    if(!sub.hidden){const mr=menu.getBoundingClientRect(),height=Math.min(360,innerHeight*.48),width=Math.min(280,innerWidth-24);sub.style.left=Math.max(8,Math.min(mr.left,innerWidth-width-8))+"px";sub.style.top=(mr.bottom+height+8<innerHeight?mr.bottom+5:Math.max(8,mr.top-height-5))+"px";}
+  };
   choices.forEach(([label,prefix,suffix])=>{const b=el("button","",label);b.type="button";b.onclick=()=>{
     if(label==="Ссылка"){const raw=prompt("Введите ссылку (https://…)");if(!raw)return;let safe;try{const u=new URL(raw);if(!["http:","https:"].includes(u.protocol))throw Error();safe=u.href;}catch(e){toast("Введите корректную ссылку");return;}wrapComposerSelection("","",v=>"["+v+"]("+safe+")");}
     else if(label==="Заголовок")wrapComposerSelection("","",v=>"# "+v.toLocaleUpperCase("ru-RU"));
