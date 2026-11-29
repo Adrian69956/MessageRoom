@@ -1598,17 +1598,17 @@ function closeMenus() { ctxMenu.style.display = "none"; mainMenu.classList.remov
 async function toggleMessageReaction(m,emoji){
   const c=currentChat();if(!c||!m)return;
   const mine=(c.reactions||[]).find(r=>r.message_id===m.id&&r.user_id===me.id);
-  let result;
-  if(mine&&mine.emoji===emoji){
-    result=await sb.from("message_reactions").delete().eq("message_id",m.id).eq("user_id",me.id);
-  }else{
+  const nextEmoji=mine&&mine.emoji===emoji?null:emoji;
+  if(nextEmoji!==null){
     const allowed=Array.isArray(c.allowedReactions)?c.allowedReactions:[];
-    if(!c.reactionsEnabled||!allowed.includes(emoji)){toast("Эта реакция не разрешена администратором");return;}
-    if(mine)result=await sb.from("message_reactions").update({emoji}).eq("message_id",m.id).eq("user_id",me.id);
-    else result=await sb.from("message_reactions").insert({message_id:m.id,user_id:me.id,emoji});
+    if(!c.reactionsEnabled||!allowed.includes(nextEmoji)){toast("Эта реакция не разрешена администратором");return;}
   }
-  if(result.error){toast("Не удалось поставить реакцию: "+result.error.message);return;}
-  const q=await sb.from("message_reactions").select("message_id,user_id,emoji").in("message_id",c.messages.map(x=>x.id));
+  const {error}=await sb.rpc("set_message_reaction",{p_message_id:m.id,p_emoji:nextEmoji});
+  if(error){toast("Не удалось поставить реакцию: "+error.message);return;}
+  const ids=c.messages.map(x=>x.id);
+  if(!ids.length){c.reactions=[];renderMessages();return;}
+  const q=await sb.from("message_reactions").select("message_id,user_id,emoji").in("message_id",ids);
+  if(q.error){toast("Реакция сохранена, но не удалось обновить список");return;}
   c.reactions=q.data||[];renderMessages();
 }
 function messageMenu(x,y,id){
