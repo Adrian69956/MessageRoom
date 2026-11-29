@@ -1447,3 +1447,11 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .av-deleted{background:#e9edf2!important;color:#738091!important;display:grid;place-items:center}
 .deleted-ghost{font-size:27px;line-height:1}
 @media(max-width:768px){.selection-format-menu{max-width:calc(100vw - 16px);flex-wrap:wrap}.selection-format-submenu{max-height:45vh;overflow:auto}}
+
+/* Composer formatting menu: keep the full formatting list visible */
+.selection-format-menu{z-index:10050;max-width:calc(100vw - 16px);flex-wrap:wrap}
+.selection-format-submenu{position:fixed;left:auto;top:auto;z-index:10051;grid-template-columns:repeat(2,minmax(110px,1fr));width:min(280px,calc(100vw - 24px));max-height:min(48vh,360px);overflow-y:auto;overscroll-behavior:contain}
+.selection-format-menu.format-open .selection-format-submenu{display:grid}
+.formatted-link{color:inherit!important;text-decoration:underline;text-decoration-color:currentColor}
+.deleted-ghost{display:block;width:30px;height:30px;font-size:0;line-height:1}
+.message-reaction-disabled{padding:8px 10px;color:var(--text-muted);font-size:12px}
