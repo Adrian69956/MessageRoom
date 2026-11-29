@@ -1834,6 +1834,8 @@ async function startApp(user) {
   if (typeof window.refreshMyModerationStatus === "function") window.refreshMyModerationStatus();
   subscribeRealtime();
   const admin = !!window.appStatus.is_admin;
+  const ticketsSection = $("mySupportTicketsSection");
+  if (ticketsSection) ticketsSection.style.display = (window.appStatus.is_owner || window.appStatus.is_admin_role || window.appStatus.is_moderator) ? "none" : "none";
   $("adminOpen").style.display = admin ? "flex" : "none";
   $("creatorOpen").style.display = window.appStatus.is_owner ? "flex" : "none";
   $("mmAdmin").style.display = admin ? "flex" : "none";
@@ -2315,6 +2317,7 @@ function refreshInfo() {
     const membersTab=$("profileMembersTab");if(membersTab)membersTab.hidden=!["group","channel"].includes(c.type);
     const memberTab = $("profileMembersTab");
     if (memberTab) memberTab.textContent = c.type === "channel" ? "Подписчики" : "Участники";
+    if(currentContentTab==="all") currentContentTab="media";
     profileTabs.querySelectorAll("[data-content-tab]").forEach(b => b.classList.toggle("active", b.dataset.contentTab === currentContentTab));
   }
   showProfileContentTab(c, currentContentTab);
@@ -2381,6 +2384,7 @@ async function showChatMembers(c) {
  (data||[]).forEach(member=>{const row=el("div","chat-member-row");const avatar=makeAvatar({id:member.user_id,display_name:member.display_name||"Пользователь",avatar_url:member.avatar_url});const meta=el("div","chat-member-meta");meta.append(el("strong","",member.display_name||"Пользователь"));if(member.username)meta.append(el("small","","@"+member.username));row.append(avatar,meta,el("span","chat-member-role",({owner:"Владелец",admin:"Администратор",member:c.type==="channel"?"Подписчик":"Участник"})[member.role]||"Участник"));rows.append(row);});
 }
 function showProfileContentTab(c,tab){
+ if(tab==="all") tab="media";
  const rows=$("infoRows");if(!rows)return;rows.innerHTML="";
  if(tab==="members"){if(["group","channel"].includes(c.type))showChatMembers(c);return;}
  const msgs=(c.messages||[]).slice().sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
