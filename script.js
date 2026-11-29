@@ -2086,7 +2086,7 @@ function openChatSettings(c) {
     '<label>Название</label><input id="csTitle" maxlength="80">'+
     '<label>Описание</label><textarea id="csDescription" maxlength="1000"></textarea>'+
     '<label>Тип чата</label><select id="csVisibility"><option value="private">Приватный</option><option value="public">Публичный</option></select>'+
-    '<label>Юзернейм (смена раз в 14 дней)</label><input id="csUsername" maxlength="32" placeholder="username">'+
+    (c.type==="channel"?'<label>Юзернейм (смена раз в 14 дней)</label><input id="csUsername" maxlength="32" placeholder="username">':"")+
     '<label class="setting-check"><input id="csApproval" type="checkbox"> Принимать '+(c.type==="channel"?"подписчиков":"участников")+' только по заявке</label>'+
     '<label class="setting-check"><input id="csHistory" type="checkbox"> Показывать историю новым '+(c.type==="channel"?"подписчикам":"участникам")+'</label>'+
     '<label>Медленный режим</label><select id="csSlow"><option value="0">Выключен</option><option value="5">5 секунд</option><option value="10">10 секунд</option><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60">1 минута</option><option value="300">5 минут</option></select>'+
@@ -2109,7 +2109,7 @@ function openChatSettings(c) {
   overlay.append(dialog); document.body.append(overlay);
   const $c=id=>dialog.querySelector("#"+id);
   $c("csTitle").value=c.title||""; $c("csDescription").value=c.description||"";
-  $c("csVisibility").value=c.visibility||"private"; $c("csUsername").value=c.username||"";
+  $c("csVisibility").value=c.visibility||"private"; if($c("csUsername"))$c("csUsername").value=c.username||"";
   $c("csApproval").checked=!!c.joinApproval; $c("csHistory").checked=c.historyVisible!==false;
   $c("csSlow").value=String(c.slowModeSeconds||0); $c("csMedia").checked=c.canSendMedia!==false;
   $c("csReactionsEnabled").checked=c.reactionsEnabled!==false;
@@ -2119,12 +2119,12 @@ function openChatSettings(c) {
   $c("csEnterSend").checked=localSettings.enterSend===undefined?!!prefs.enterSend:!!localSettings.enterSend;
   $c("csPolls").checked=c.allowPolls!==false;$c("csLinks").checked=c.allowLinks!==false;$c("csProtect").checked=!!c.protectContent;$c("csSign").checked=!!c.signMessages;$c("csHideMembers").checked=!!c.hideMemberList;$c("csSignWrap").hidden=c.type!=="channel";
   CHAT_REACTION_CHOICES.forEach(emoji=>{const label=el("label");const cb=el("input");cb.type="checkbox";cb.value=emoji;cb.checked=(c.allowedReactions||[]).includes(emoji);label.append(cb,document.createTextNode(emoji));$c("csReactions").append(label);});
-  $c("csVisibility").addEventListener("change",()=>{$c("csUsername").placeholder=$c("csVisibility").value==="public"?"Обязательно, 5–32 символа":"Необязательно";});
+  $c("csVisibility").addEventListener("change",()=>{if($c("csUsername"))$c("csUsername").placeholder=$c("csVisibility").value==="public"?"Обязательно, 5–32 символа":"Необязательно";});
   $c("csCancel").onclick=()=>overlay.remove();
   $c("csClose").onclick=()=>overlay.remove();
   overlay.addEventListener("click",e=>{if(e.target===overlay)overlay.remove();});
   $c("csSave").onclick=async()=>{
-    const button=$c("csSave"),username=$c("csUsername").value.trim().toLowerCase();
+    const button=$c("csSave"),username=c.type==="channel"?($c("csUsername")?.value.trim().toLowerCase()||""):null;
     button.disabled=true;button.textContent="Сохраняем…";$c("csError").textContent="";
     try{
       saveChatPrefs(c.id,{hidePreview:$c("csHidePreview").checked,compact:$c("csCompact").checked,enterSend:$c("csEnterSend").checked});
