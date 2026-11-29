@@ -171,3 +171,21 @@ postPolicySave.addEventListener("click", async () => {
     : value === "admin" ? "Писать посты может только администратор"
     : "Лента закрыта для публикации: только чтение", false);
 });
+
+
+// Личная панель создателя — видна только владельцу.
+(() => {
+  const overlay=document.getElementById("creatorOverlay"),open=document.getElementById("creatorOpen"),close=document.getElementById("creatorClose");
+  if(!overlay||!open||!close)return;
+  open.addEventListener("click",()=>{if(window.appStatus?.is_owner)overlay.classList.add("open");});
+  close.addEventListener("click",()=>overlay.classList.remove("open"));
+  overlay.addEventListener("click",e=>{if(e.target===overlay)overlay.classList.remove("open");});
+  overlay.querySelectorAll("[data-creator-action]").forEach(button=>button.addEventListener("click",()=>{
+    if(!window.appStatus?.is_owner)return;
+    const action=button.dataset.creatorAction;overlay.classList.remove("open");
+    if(action==="admin")document.getElementById("adminOpen")?.click();
+    if(action==="restriction")document.getElementById("railStaff")?.click();
+    if(action==="support")document.getElementById("railSupport")?.click();
+    if(action==="journal")document.getElementById("railJournal")?.click();
+  }));
+})();
