@@ -1982,11 +1982,9 @@ $("saveExtra").addEventListener("click", async () => {
   const city = $("setCity").value.trim();
   const birthday = $("setBirthday").value || null;
   const site = $("setLinkSite").value.trim();
-  const tg = "";
   if (site && !/^https?:\/\/.+/i.test(site)) { note("extraMsg", "Сайт должен начинаться с http:// или https://", true); return; }
   const links = {};
   if (site) links.site = site;
-  if (tg) links.tg = tg.startsWith("@") ? tg : "@" + tg;
   const { error } = await sb.from("profiles")
     .update({ city: city || null, birthday: birthday, links: links, show_extra: $("setShowExtra").checked })
     .eq("id", me.id);
@@ -2184,7 +2182,6 @@ async function fillInfoExtra(p, rows) {
   if (extra.birthday) rows.append(infoRow(ICONS.info, fmtBirthday(extra.birthday), "Дата рождения"));
   const links = extra.links || {};
   if (links.site) rows.append(infoRow(ICONS.at, links.site, "Сайт", () => copyText(links.site, "Ссылка скопирована")));
-  if (links.tg) rows.append(infoRow(ICONS.at, links.tg, "Телеграм", () => copyText(links.tg, "Ник скопирован")));
 }
 
 const CHAT_REACTION_CHOICES = ["❤️","👍","👎","🔥","🎉","😁","😢","😡","🥰","🤔","👏","💯","⚡","👀","🙏","💔"];
