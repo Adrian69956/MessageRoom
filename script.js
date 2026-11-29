@@ -1207,7 +1207,7 @@ const emojiCategoryBar=emojiPanel.querySelector("#emojiCategoryBar"),emojiCatego
 function renderEmojiCategories(selected){
   activeEmojiCategory=selected||activeEmojiCategory;
   emojiCategoryBar.innerHTML="";
-  EMOJI_CATEGORIES.forEach(cat=>{const b=el("button","emoji-category"+(cat.id===activeEmojiCategory?" active":""));b.type="button";b.textContent=cat.icon;b.title=cat.name;b.setAttribute("aria-label",cat.name);b.addEventListener("click",()=>renderEmojiCategories(cat.id));emojiCategoryBar.append(b);});
+  EMOJI_CATEGORIES.forEach(cat=>{const b=el("button","emoji-category"+(cat.id==="animated"?" emoji-category-animated":"")+(cat.id===activeEmojiCategory?" active":""));b.type="button";b.textContent=cat.icon;b.title=cat.name;b.setAttribute("aria-label",cat.name);b.addEventListener("click",()=>renderEmojiCategories(cat.id));emojiCategoryBar.append(b);});
   emojiCategoryContent.innerHTML="";
   const cat=EMOJI_CATEGORIES.find(x=>x.id===activeEmojiCategory)||EMOJI_CATEGORIES[0];
   const list=cat.id==="recent"?recentEmoji:cat.items;
