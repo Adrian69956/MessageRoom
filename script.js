@@ -212,6 +212,12 @@ function appendText(target, text) {   // текст со ссылками
     else if (part) target.append(document.createTextNode(part));
   });
 }
+
+// Безопасный рендер текста публикаций и сообщений с поддержкой форматирования.
+// markdownToEditorHtml экранирует исходный HTML перед добавлением разрешённых тегов.
+function appendAnimatedMessageText(target, value) {
+  target.innerHTML = markdownToEditorHtml(String(value || ""));
+}
 let toastTimer = null;
 function toast(text) {
   const t = $("toast"); t.textContent = text; t.classList.add("show");
