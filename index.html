@@ -76,6 +76,7 @@
             <button class="tg-item" data-go="scrAppearance"><span class="ii c-green"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>Настройки чатов</button>
             <button class="tg-item" id="settingsServiceNoticesBtn" style="display:none"><span class="ii c-red"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 5 3.5 8 8 9 4.5-1 8-4 8-9V7z"/><path d="M12 8v5M12 16h.01"/></svg></span>Служебные уведомления</button>
             <button class="tg-item" id="adminOpen" style="display:none"><span class="ii c-violet"><svg class="ic" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg></span>Админ-панель</button>
+            <button class="tg-item" id="creatorOpen" style="display:none"><span class="ii c-violet"><svg class="ic" viewBox="0 0 24 24"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2L12 2z"/></svg></span>Панель создателя</button>
           </div>
           <div class="tg-list">
             <button class="tg-item danger" id="logoutBtn"><span class="ii c-red"><svg class="ic" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg></span>Выйти</button>
@@ -534,6 +535,19 @@
     </div>
   </div>
 
+  <div class="overlay" id="creatorOverlay">
+    <div class="settings creator-window">
+      <div class="settings-head"><h2>Панель создателя</h2><button class="icon-btn" id="creatorClose" title="Закрыть"><svg class="ic" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></div>
+      <p class="creator-caption">Личные инструменты владельца MessageRoom</p>
+      <div class="creator-actions">
+        <button type="button" data-creator-action="admin"><strong>Админ-панель</strong><small>Пользователи, роли, настройки сайта и технический перерыв</small></button>
+        <button type="button" data-creator-action="restriction"><strong>Временные ограничения</strong><small>Выдать или снять ограничение пользователю</small></button>
+        <button type="button" data-creator-action="support"><strong>Обращения поддержки</strong><small>Просмотр и ответы на обращения пользователей</small></button>
+        <button type="button" data-creator-action="journal"><strong>Журнал действий</strong><small>История действий сотрудников</small></button>
+      </div>
+    </div>
+  </div>
+
   <div class="overlay" id="adminOverlay">
     <div class="settings admin">
       <div class="settings-head">
@@ -751,12 +765,12 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=1795780670"></script>
   <script src="auth.js?v=1795780670"></script>
-  <script src="script.js?v=20261129-animated-chat-1"></script>
+  <script src="script.js?v=20261129-creator-2"></script>
   <script src="stories.js?v=stories-9"></script>
   <script src="push.js?v=1795780670"></script>
-  <script src="admin.js?v=staff-notice-15"></script>
+  <script src="admin.js?v=creator-mobile-2"></script>
   <script src="reports.js?v=staff-notice-15"></script>
-  <script src="staff.js?v=staff-notice-17"></script>
+  <script src="staff.js?v=creator-mobile-2"></script>
   <script src="notices.js?v=staff-notice-16"></script>
 </body>
 </html>
