@@ -3366,7 +3366,9 @@ async function flipCallCamera() {
   if (!call || !call.localStream) return;
   try {
     const nextMode = call.facingMode === "user" ? "environment" : "user";
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: nextMode } }, audio: false });
+    let stream;
+    try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{exact:nextMode}},audio:false});}
+    catch(_){stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:nextMode},audio:false});}
     const nextTrack = stream.getVideoTracks()[0];
     const sender = call.peer.getSenders().find(item => item.track && item.track.kind === "video");
     if (sender) await sender.replaceTrack(nextTrack);
