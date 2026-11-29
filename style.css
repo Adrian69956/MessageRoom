@@ -1281,3 +1281,37 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .messages.chat-compact-mode .message{margin-top:5px;margin-bottom:5px}
 .messages.chat-compact-mode .message-bubble{padding-top:7px;padding-bottom:7px}
 .messages.chat-compact-mode .message-text{line-height:1.35}
+
+/* Emoji keyboard: category rail + scrollable emoji grid */
+.emoji-panel.show{display:flex;flex-direction:column;gap:8px;width:min(390px,calc(100% - 32px));max-height:min(390px,58vh);padding:10px;overflow:hidden;grid-template-columns:none}
+.emoji-category-bar{display:flex;align-items:center;gap:4px;overflow-x:auto;flex:none;padding:1px 1px 8px;border-bottom:1px solid var(--border);scrollbar-width:none}
+.emoji-category-bar::-webkit-scrollbar{display:none}
+.emoji-category{width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border:1px solid transparent!important;border-radius:10px!important;background:transparent!important;color:#171717!important;font-size:19px!important;line-height:1}
+.emoji-category:hover,.emoji-category.active{background:var(--hover)!important;border-color:var(--border)!important}
+.emoji-category-content{min-height:0;overflow-y:auto;overscroll-behavior:contain;flex:1}
+.emoji-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px}
+.emoji-grid button{min-width:0;min-height:37px;font-size:25px;padding:3px}
+.emoji-empty{grid-column:1/-1;padding:22px 8px;text-align:center;color:var(--text-muted);font-size:13px}
+.emoji-grid .animated-face{animation:emoji-float 1.7s ease-in-out infinite;transform-origin:50% 70%}
+.emoji-grid .animated-face:nth-child(3n){animation-name:emoji-wiggle;animation-duration:1.25s}
+.emoji-grid .animated-face:nth-child(3n+1){animation-delay:-.55s}
+@keyframes emoji-float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-3px) scale(1.08)}}
+@keyframes emoji-wiggle{0%,100%{transform:rotate(0)}25%{transform:rotate(-8deg)}75%{transform:rotate(8deg)}}
+/* Profile avatar editing */
+.profile-card .profile-avatar-editable{position:relative;overflow:visible}
+.profile-avatar-edit{position:absolute;right:0;bottom:0;width:32px;height:32px;border:2px solid var(--bg);border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#fff;font-size:17px;font-weight:700;line-height:1;cursor:pointer;box-shadow:0 2px 9px #0003;z-index:2}
+.profile-avatar-edit:hover{filter:brightness(1.08);transform:scale(1.05)}
+.profile-avatar-edit:disabled{opacity:.6;cursor:wait}
+/* Exactly five quick reactions, with a dedicated full emoji chooser */
+.message-reaction-toolbar{position:relative}
+.message-reaction-choice{min-width:34px;height:34px;border-radius:11px}
+.message-reaction-more{min-width:36px;height:34px;border-radius:11px;font-size:19px;font-weight:700}
+.message-emoji-picker{max-height:230px;overflow:auto;grid-template-columns:repeat(8,minmax(0,1fr));padding:7px;border:1px solid var(--border);border-radius:13px;background:var(--menu-bg);box-shadow:0 8px 28px #0003}
+.message-emoji-picker button{min-width:0;padding:5px;font-size:21px;border:0;border-radius:8px;background:transparent;cursor:pointer}
+.message-emoji-picker button:hover{background:var(--hover)}
+@media(max-width:768px){
+ .emoji-panel.show{position:absolute;left:0;right:0;bottom:58px;width:100%;max-width:100%;max-height:min(52dvh,440px);border-radius:18px 18px 0 0;padding:12px 10px;box-shadow:0 -8px 30px #0002;z-index:50}
+ .emoji-grid{grid-template-columns:repeat(8,minmax(0,1fr))}
+ .emoji-grid button{min-height:40px;font-size:26px}
+ .message-emoji-picker{grid-template-columns:repeat(7,minmax(0,1fr))}
+}
