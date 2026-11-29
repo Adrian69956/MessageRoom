@@ -1199,16 +1199,18 @@ const EMOJI_CATEGORIES = [
   {id:"flags",icon:"⚑",name:"Флаги",items:["🏁","🚩","🎌","🏴","🏳️","🏳️‍🌈","🏳️‍⚧️","🇷🇺","🇺🇦","🇺🇸","🇬🇧","🇩🇪","🇫🇷","🇮🇹","🇪🇸","🇵🇹","🇯🇵","🇰🇷","🇨🇳","🇮🇳","🇧🇷","🇨🇦","🇦🇺","🇳🇿","🇹🇷","🇵🇱","🇳🇱","🇧🇪","🇸🇪","🇳🇴","🇫🇮","🇩🇰","🇨🇭","🇦🇹","🇬🇷","🇮🇱","🇪🇬","🇿🇦","🇲🇽","🇦🇷","🇨🇱","🇨🇴","🇸🇦","🇦🇪","🇸🇬","🇹🇭","🇻🇳","🇮🇩","🇵🇭","🇲🇾","🇵🇰","🇰🇿","🇺🇿","🇬🇪","🇦🇲","🇦🇿"]}
 ];
 function appendAnimatedMessageText(target,text){
-  const animated=(EMOJI_CATEGORIES.find(cat=>cat.id==="animated")||{items:[]}).items;
-  const escaped=animated.map(value=>value.replace(/[.*+?^${}()|[\]\\]/g,"\\let recentEmoji=[];")).sort((a,b)=>b.length-a.length);
-  const pattern=escaped.length?new RegExp("("+escaped.join("|")+")","gu"):null;
-  if(!pattern){appendText(target,text);return;}
-  const parts=String(text).split(pattern);
-  parts.forEach(part=>{
-    if(!part)return;
-    if(animated.includes(part)){target.append(el("span","animated-face animated-chat-face",part));}
-    else appendText(target,part);
-  });
+  const animated=(EMOJI_CATEGORIES.find(cat=>cat.id==="animated")||{items:[]}).items.slice().sort((a,b)=>b.length-a.length);
+  const value=String(text||"");
+  let cursor=0,plain="";
+  while(cursor<value.length){
+    const match=animated.find(emoji=>value.startsWith(emoji,cursor));
+    if(match){
+      if(plain){appendText(target,plain);plain="";}
+      target.append(el("span","animated-face animated-chat-face",match));
+      cursor+=match.length;
+    }else{plain+=value[cursor];cursor++;}
+  }
+  if(plain)appendText(target,plain);
 }
 let recentEmoji=[];
 try{recentEmoji=JSON.parse(localStorage.getItem("recentEmoji")||"[]");}catch(e){}
