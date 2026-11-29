@@ -284,12 +284,12 @@ authForgot.addEventListener("click", async () => {
   if (!email) { authError.textContent = "Сначала введите почту в поле выше"; return; }
   authForgot.style.pointerEvents = "none";
   try {
-    const { error } = await sb.auth.resetPasswordForEmail(email);
+    const redirectTo = location.origin + location.pathname;
+    const { error } = await sb.auth.resetPasswordForEmail(email, {
+      redirectTo
+    });
     if (error) { authError.textContent = translateError(error.message); return; }
-    authRecoveryCode.dataset.email = email;
-    setAuthMode("recovery-code");
-    authError.textContent = "Мы отправили код подтверждения на " + email + ". Введите его ниже.";
-    authRecoveryCode.focus();
+    authError.textContent = "Мы отправили ссылку для восстановления на " + email + ". Откройте письмо и перейдите по ссылке — здесь появится форма нового пароля.";
   } finally { authForgot.style.pointerEvents = ""; }
 });
 
