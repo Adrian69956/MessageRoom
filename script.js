@@ -37,6 +37,9 @@ try {   // настройки из старой версии сайта
   if (localStorage.getItem("scale")) prefs.scale = Number(localStorage.getItem("scale")) || 100;
 } catch (e) {}
 function savePrefs() { try { localStorage.setItem("prefs", JSON.stringify(prefs)); } catch (e) {} }
+let chatPrefs = (() => { try { return JSON.parse(localStorage.getItem("chatPrefs") || "{}"); } catch (e) { return {}; } })();
+function getChatPrefs(chatId) { return chatPrefs[chatId] || {}; }
+function saveChatPrefs(chatId, patch) { chatPrefs[chatId] = Object.assign({}, getChatPrefs(chatId), patch); try { localStorage.setItem("chatPrefs", JSON.stringify(chatPrefs)); } catch (e) {} }
 
 const ICONS = {
   pin: '<svg viewBox="0 0 24 24"><line x1="12" x2="12" y1="17" y2="22"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>',
@@ -194,7 +197,7 @@ function isOnline(uid) { const p = presence[uid]; return !!(p && p.last_seen && 
 function chatStatus(c) {
   if (c.type === "notice") return { text: "личные уведомления", online: false };
   if (isSystemChat(c)) return { text: "служебные уведомления", online: false };
-  if (c.type !== "private") return { text: c.members.length + " участн.", online: false };
+  if (c.type !== "private") return { text: c.members.length + (c.type === "channel" ? " подписч." : " участн."), online: false };
   if (isTyping(c)) return { text: "печатает...", online: true };
   const uid = otherUserId(c);
   return { text: lastSeenText(uid), online: isOnline(uid) };
@@ -330,8 +333,9 @@ function chatItem(c) {
   const lastBox = el("div", "chat-last");
   if (isTyping(c)) lastBox.append(el("span", "typing", "печатает..."));
   else if (last) {
-    if (last.sender_id === me.id) lastBox.append(el("span", "you", "Вы: "));
-    lastBox.append(document.createTextNode(previewOf(last)));
+    const localPrefs = getChatPrefs(c.id);
+    if (localPrefs.hidePreview) lastBox.textContent = "Новое сообщение";
+    else { if (last.sender_id === me.id) lastBox.append(el("span", "you", "Вы: ")); lastBox.append(document.createTextNode(previewOf(last))); }
   } else lastBox.textContent = c.clearedAt ? "История очищена" : "Нет сообщений";
   bottom.append(lastBox);
   if (unread > 0) bottom.append(el("div", "badge" + (c.muted ? " muted" : ""), unread > 999 ? "999+" : String(unread)));
@@ -477,6 +481,7 @@ function renderMessages(opts) {
   messagesBox.innerHTML = "";
   if (!c) return;
   messagesBox.dataset.wall = WALLPAPERS[prefs.wallpaper] || "default";
+  messagesBox.classList.toggle("chat-compact-mode", !!getChatPrefs(c.id).compact);
   if (c.hasMore) {
     const more = el("div", "history-more");
     const btn = el("button", "link-btn", c.loadingOlder ? "Загружаем..." : "Показать более старые");
@@ -1166,7 +1171,8 @@ $("chatMediaFile").addEventListener("change", async () => {
 });
 input.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.isComposing) {
-    const send = prefs.enterSend ? !e.shiftKey : (e.ctrlKey || e.metaKey);
+    const chatEnterSend = getChatPrefs(currentId || "").enterSend;
+    const send = chatEnterSend === undefined ? (prefs.enterSend ? !e.shiftKey : (e.ctrlKey || e.metaKey)) : (chatEnterSend ? !e.shiftKey : (e.ctrlKey || e.metaKey));
     if (send) { e.preventDefault(); sendMessage(); }
   } else if (e.key === "Escape") cancelCompose();
   else if (e.key === "ArrowUp" && !input.value) {
@@ -2013,14 +2019,14 @@ function openChatSettings(c) {
   const old = document.querySelector(".chat-settings-overlay"); if (old) old.remove();
   const overlay = el("div","chat-settings-overlay");
   const dialog = el("section","chat-settings-dialog");
-  dialog.innerHTML = '<div class="chat-settings-top"><div><span class="chat-settings-kicker">УПРАВЛЕНИЕ</span><h2>Настройки '+(c.type==="channel"?"канала":"группы")+'</h2></div><button type="button" class="chat-settings-close" id="csClose" aria-label="Закрыть">×</button></div>'+
+  dialog.innerHTML = '<div class="chat-settings-top"><div><span class="chat-settings-kicker">УПРАВЛЕНИЕ</span><h2>Настройки '+(c.type==="channel"?"канала":"чата")+'</h2></div><button type="button" class="chat-settings-close" id="csClose" aria-label="Закрыть">×</button></div>'+
     '<label>Название</label><input id="csTitle" maxlength="80">'+
     '<label>Фото чата</label><input id="csPhoto" type="file" accept="image/*">'+
     '<label>Описание</label><textarea id="csDescription" maxlength="1000"></textarea>'+
     '<label>Тип чата</label><select id="csVisibility"><option value="private">Приватный</option><option value="public">Публичный</option></select>'+
     '<label>Юзернейм (смена раз в 14 дней)</label><input id="csUsername" maxlength="32" placeholder="username">'+
-    '<label class="setting-check"><input id="csApproval" type="checkbox"> Принимать участников только по заявке</label>'+
-    '<label class="setting-check"><input id="csHistory" type="checkbox"> Показывать новым участникам историю</label>'+
+    '<label class="setting-check"><input id="csApproval" type="checkbox"> Принимать '+(c.type==="channel"?"подписчиков":"участников")+' только по заявке</label>'+
+    '<label class="setting-check"><input id="csHistory" type="checkbox"> Показывать историю новым '+(c.type==="channel"?"подписчикам":"участникам")+'</label>'+
     '<label>Медленный режим</label><select id="csSlow"><option value="0">Выключен</option><option value="5">5 секунд</option><option value="10">10 секунд</option><option value="15">15 секунд</option><option value="30">30 секунд</option><option value="60">1 минута</option><option value="300">5 минут</option></select>'+
     '<label class="setting-check"><input id="csMedia" type="checkbox"> Разрешить отправку медиа</label>'+
     '<label class="setting-check"><input id="csReactionsEnabled" type="checkbox"> Разрешить реакции</label>'+
@@ -2029,9 +2035,14 @@ function openChatSettings(c) {
     '<label class="setting-check"><input id="csLinks" type="checkbox"> Разрешить ссылки</label>'+
     '<label class="setting-check"><input id="csProtect" type="checkbox"> Защитить контент от копирования и пересылки</label>'+
     '<label class="setting-check" id="csSignWrap"><input id="csSign" type="checkbox"> Подписывать публикации названием канала</label>'+
-    '<label class="setting-check"><input id="csHideMembers" type="checkbox"> Скрывать список участников/подписчиков</label>'+
+    '<label class="setting-check"><input id="csHideMembers" type="checkbox"> Скрывать список '+(c.type==="channel"?"подписчиков":"участников")+'</label>'+
     '<div class="cs-section-title">Реакции</div>'+
     '<label>Разрешённые эмодзи реакций</label><div class="reaction-grid" id="csReactions"></div>'+
+    '<div class="cs-section-title">Личные настройки на этом устройстве</div>'+
+    '<label class="setting-check"><input id="csHidePreview" type="checkbox"> Скрывать текст сообщений в списке чатов</label>'+
+    '<label class="setting-check"><input id="csCompact" type="checkbox"> Компактный вид сообщений</label>'+
+    '<label class="setting-check"><input id="csEnterSend" type="checkbox"> Enter отправляет сообщение (Shift+Enter — новая строка)</label>'+
+    '<div class="chat-settings-note">Эти параметры видны только вам и не меняют настройки остальных участников.</div>'+
     '<div class="chat-settings-error" id="csError"></div><div class="chat-settings-actions"><button type="button" id="csCancel">Отмена</button><button type="button" class="primary" id="csSave">Сохранить</button></div>';
   overlay.append(dialog); document.body.append(overlay);
   const $c=id=>dialog.querySelector("#"+id);
@@ -2040,6 +2051,10 @@ function openChatSettings(c) {
   $c("csApproval").checked=!!c.joinApproval; $c("csHistory").checked=c.historyVisible!==false;
   $c("csSlow").value=String(c.slowModeSeconds||0); $c("csMedia").checked=c.canSendMedia!==false;
   $c("csReactionsEnabled").checked=c.reactionsEnabled!==false;
+  const localSettings=getChatPrefs(c.id);
+  $c("csHidePreview").checked=!!localSettings.hidePreview;
+  $c("csCompact").checked=!!localSettings.compact;
+  $c("csEnterSend").checked=localSettings.enterSend===undefined?!!prefs.enterSend:!!localSettings.enterSend;
   $c("csPolls").checked=c.allowPolls!==false;$c("csLinks").checked=c.allowLinks!==false;$c("csProtect").checked=!!c.protectContent;$c("csSign").checked=!!c.signMessages;$c("csHideMembers").checked=!!c.hideMemberList;$c("csSignWrap").hidden=c.type!=="channel";
   CHAT_REACTION_CHOICES.forEach(emoji=>{const label=el("label");const cb=el("input");cb.type="checkbox";cb.value=emoji;cb.checked=(c.allowedReactions||[]).includes(emoji);label.append(cb,document.createTextNode(emoji));$c("csReactions").append(label);});
   $c("csVisibility").addEventListener("change",()=>{$c("csUsername").placeholder=$c("csVisibility").value==="public"?"Обязательно, 5–32 символа":"Необязательно";});
@@ -2050,6 +2065,7 @@ function openChatSettings(c) {
     const button=$c("csSave"),username=$c("csUsername").value.trim().toLowerCase();
     button.disabled=true;button.textContent="Сохраняем…";$c("csError").textContent="";
     try{
+      saveChatPrefs(c.id,{hidePreview:$c("csHidePreview").checked,compact:$c("csCompact").checked,enterSend:$c("csEnterSend").checked});
       const {error}=await sb.rpc("update_chat_settings",{p_chat_id:c.id,p_title:$c("csTitle").value.trim(),p_description:$c("csDescription").value,p_username:username,p_visibility:$c("csVisibility").value,p_join_approval:$c("csApproval").checked,p_history_visible:$c("csHistory").checked,p_slow_mode_seconds:Number($c("csSlow").value),p_reactions_enabled:$c("csReactionsEnabled").checked,p_can_send_media:$c("csMedia").checked,p_allowed_reactions:[...$c("csReactions").querySelectorAll("input:checked")].map(x=>x.value),p_allow_polls:$c("csPolls").checked,p_allow_links:$c("csLinks").checked,p_protect_content:$c("csProtect").checked,p_sign_messages:$c("csSign").checked,p_hide_member_list:$c("csHideMembers").checked});
       if(error)throw error;
       const photo=$c("csPhoto").files[0];
