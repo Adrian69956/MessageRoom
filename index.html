@@ -521,6 +521,8 @@
       </div>
       <input type="email" id="authEmail" placeholder="Почта">
       <input type="password" id="authPassword" placeholder="Пароль (минимум 6 символов)">
+      <div id="authRecoveryCodeWrap" style="display:none"><input type="text" id="authRecoveryCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="Код из письма"></div>
+      <input type="password" id="authPasswordConfirm" style="display:none" placeholder="Повторите новый пароль">
       <div class="auth-forgot" id="authForgot">Забыли пароль?</div>
       <div class="auth-error" id="authError"></div>
       <button class="auth-submit" id="authSubmit">Войти</button>
@@ -759,7 +761,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=1795780670"></script>
-  <script src="auth.js?v=20261129-feature-pack-3"></script>
+  <script src="auth.js?v=20261129-password-otp-1"></script>
   <script src="script.js?v=20261129-feature-pack-3"></script>
   <script src="stories.js?v=stories-9"></script>
   <script src="push.js?v=1795780670"></script>
