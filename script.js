@@ -2916,7 +2916,7 @@ function showCallUI(status, incoming) {
   callUi.camera.hidden = incoming || !activeCall || !activeCall.localStream;
   callUi.flip.hidden = incoming || !videoCall || !activeCall || !activeCall.localStream;
   callUi.hangup.hidden = incoming;
-  callUi.share.hidden = incoming || !videoCall || !activeCall || !activeCall.localStream;
+  callUi.share.hidden = incoming || !activeCall || !activeCall.localStream;
 }
 function showCallMini() {
   const mini = $("callMini"); if (!mini || !activeCall) return;
@@ -2998,13 +2998,17 @@ async function toggleCallScreenShare() {
       const camera=call.localStream&&call.localStream.getVideoTracks()[0];
       const sender=call.peer.getSenders().find(item=>item.track&&item.track.kind==="video");
       if(sender)await sender.replaceTrack(camera||null);
-      call.screenStream.getTracks().forEach(track=>track.stop());call.screenStream=null;callUi.share.textContent="▣ Экран";return;
+      call.screenStream.getTracks().forEach(track=>track.stop());call.screenStream=null;
+      callUi.localVideo.srcObject=call.localStream;
+      callUi.share.classList.remove("is-off");callUi.share.title="Демонстрация экрана";
+      return;
     }
     const stream=await navigator.mediaDevices.getDisplayMedia({video:true});
     const track=stream.getVideoTracks()[0];
-    const sender=call.peer.getSenders().find(item=>item.track&&item.track.kind==="video");
-    if(!sender){stream.getTracks().forEach(item=>item.stop());toast("Для демонстрации нужен видеозвонок");return;}
-    await sender.replaceTrack(track);call.screenStream=stream;callUi.share.textContent="Остановить экран";
+    let sender=call.peer.getSenders().find(item=>item.track&&item.track.kind==="video");
+    if(!sender){sender=call.peer.addTrack(track,stream);const offer=await call.peer.createOffer();await call.peer.setLocalDescription(offer);await sendCallSignal(call,"renegotiate",{description:call.peer.localDescription.toJSON()});}
+    else await sender.replaceTrack(track);
+    call.screenStream=stream;callUi.localVideo.srcObject=stream;call.acceptedKind="video";callUi.share.classList.add("is-off");callUi.share.title="Остановить демонстрацию";showCallUI("Демонстрация экрана",false);
     track.addEventListener("ended",()=>{if(activeCall===call&&call.screenStream)toggleCallScreenShare();},{once:true});
   } catch(error){if(error.name!=="NotAllowedError")toast("Не удалось начать демонстрацию экрана");}
 }
@@ -3220,6 +3224,7 @@ async function acceptIncomingCall(answerKind) {
     if (answerKind === "video") callUi.localVideo.srcObject = call.localStream;
     createCallPeer(call);
     await call.peer.setRemoteDescription(new RTCSessionDescription(call.offer));
+    if (answerKind === "audio") call.peer.getTransceivers().filter(item => item.receiver && item.receiver.track && item.receiver.track.kind === "video").forEach(item => { item.direction = "inactive"; });
     await flushCallCandidates(call);
     const answer = await call.peer.createAnswer();
     await call.peer.setLocalDescription(answer);
