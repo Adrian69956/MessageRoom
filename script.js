@@ -216,6 +216,21 @@ function appendText(target, text) {   // текст со ссылками
 
 // Безопасный рендер текста публикаций и сообщений с поддержкой форматирования.
 // markdownToEditorHtml экранирует исходный HTML перед добавлением разрешённых тегов.
+function renderSpecialMessage(target,value){
+ const raw=String(value||"");
+ if(raw.startsWith("sticker|")){
+  const sticker=raw.slice(8);if(!STICKER_PACKS.includes(sticker))return false;
+  target.append(el("div","chat-sticker",sticker));return true;
+ }
+ if(raw.startsWith("gif|")){
+  const link=raw.slice(4);let url;
+  try{url=new URL(link);}catch(e){target.append(document.createTextNode("GIF недоступен"));return true;}
+  const host=url.hostname.toLowerCase(),allowed=["media.tenor.com","c.tenor.com","media.giphy.com","i.giphy.com","giphy.com"];
+  if(url.protocol!=="https:"||!allowed.some(h=>host===h||host.endsWith("."+h))||!(/\\.gif(?:$|[?#])/i.test(url.pathname+url.search))){target.append(document.createTextNode("GIF недоступен"));return true;}
+  const img=document.createElement("img");img.className="chat-gif";img.src=url.href;img.alt="GIF";img.loading="lazy";img.referrerPolicy="no-referrer";img.onerror=()=>{img.replaceWith(document.createTextNode("GIF недоступен"));};target.append(img);return true;
+ }
+ return false;
+}
 function appendAnimatedMessageText(target, value) {
   target.innerHTML = markdownToEditorHtml(String(value || ""));
 }
@@ -593,7 +608,7 @@ function renderMessages(opts) {
     if (m.voice_path) body.append(voicePlayer(m.voice_path, m.voice_ms));
     if (m.media_path) appendMediaPreview(body, m.media_path, m.media_type, "chat-media");
     if (m.text && m.text.startsWith("calllog|")) appendCallHistoryCard(body,m.text,mine);
-    else if (m.text) appendAnimatedMessageText(body, m.text);
+    else if (m.text && !renderSpecialMessage(body,m.text)) appendAnimatedMessageText(body, m.text);
     const meta = el("span", "meta");
     if (m.edited_at) meta.append(el("span", "edited", "изм."));
     meta.append(document.createTextNode(fmtTime(m.created_at)));
@@ -1189,6 +1204,42 @@ async function uploadChatMedia(file, messageText) {
   return true;
 }
 
+
+const STICKER_PACKS = ["😂","🥹","😍","😘","😎","🤩","😭","😡","🤔","🥳","🤗","😴","🤯","🙃","😇","🥰","😱","🤝","👏","🙌","🙏","💪","❤️","💔","🔥","✨","🎉","💯","🐱","🐼","🐸","🦊","🐻","🐵","🐧","🦄","🌈","🍓","🍕","☕","🌸","⭐","💖","💫","👀","💀","👻","🤖"];
+const gsPanel = $("gifStickerPanel"), stickerGrid = $("stickerGrid"), gifLinkPane = $("gifLinkPane");
+function closeGifStickerPanel(){gsPanel.hidden=true;}
+function sendSpecialMessage(value){
+ const c=currentChat(); if(!c||!canWrite(c))return;
+ sb.from("messages").insert({chat_id:c.id,text:value}).select().single().then(({data,error})=>{
+  if(error){toast("Не удалось отправить: "+error.message);return;}
+  addMessage(data,true);closeGifStickerPanel();
+ }).catch(error=>toast("Не удалось отправить: "+(error.message||error)));
+}
+if(stickerGrid){
+ STICKER_PACKS.forEach((sticker)=>{
+  const b=el("button","sticker-choice",sticker);b.type="button";b.setAttribute("aria-label","Отправить стикер "+sticker);
+  b.addEventListener("click",()=>sendSpecialMessage("sticker|"+sticker));stickerGrid.append(b);
+ });
+}
+if(gsPanel){
+ $("gifStickerBtn").addEventListener("click",()=>{gsPanel.hidden=!gsPanel.hidden;});
+ $("gifStickerClose").addEventListener("click",closeGifStickerPanel);
+ gsPanel.querySelectorAll("[data-gs-tab]").forEach(b=>b.addEventListener("click",()=>{
+  gsPanel.querySelectorAll("[data-gs-tab]").forEach(x=>x.classList.toggle("active",x===b));
+  const stickers=b.dataset.gsTab==="stickers";stickerGrid.hidden=!stickers;gifLinkPane.hidden=stickers;
+ }));
+ $("gifSendBtn").addEventListener("click",()=>{
+  const raw=$("gifUrlInput").value.trim();let url;
+  try{url=new URL(raw);}catch(e){toast("Вставь корректную ссылку на GIF");return;}
+  const host=url.hostname.toLowerCase();
+  const allowed=["media.tenor.com","c.tenor.com","media.giphy.com","i.giphy.com","giphy.com"];
+  if(url.protocol!=="https:"||!allowed.some(h=>host===h||host.endsWith("."+h))||!(/\\.gif(?:$|[?#])/i.test(url.pathname+url.search))){
+   toast("Нужна прямая HTTPS-ссылка на GIF из Tenor или GIPHY");return;
+  }
+  sendSpecialMessage("gif|"+url.href);$("gifUrlInput").value="";
+ });
+}
+document.addEventListener("click",e=>{if(!gsPanel.hidden&&!gsPanel.contains(e.target)&&!e.target.closest("#gifStickerBtn"))closeGifStickerPanel();});
 async function sendMessage() {
   const c = currentChat();
   const text = input.value.trim();
