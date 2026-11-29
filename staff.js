@@ -118,11 +118,13 @@
     loadMyTickets();
   }
   function supportStaffView(){
-    $id("supportTitle").textContent="Поддержка — обращения";
+    $id("supportTitle").textContent="Обращения";
     $id("supportUserView").style.display="none";
     $id("supportStaffView").style.display="block";
     const cats=(isOwner()||isModerator())?["complaint","appeal","question","bug","other"]:["question","bug","other"];
+    const feedButton=$id("supportFeedReportsBtn");
     $id("supportCategoryTabs").innerHTML="";
+    if(feedButton){feedButton.textContent="Лента";feedButton.style.display=(window.appStatus.is_owner||window.appStatus.is_moderator)?"inline-flex":"none";$id("supportCategoryTabs").append(feedButton);}
     cats.forEach((cat,i)=>{
       const b=document.createElement("button");b.textContent=categoryLabel(cat);b.dataset.category=cat;
       if(i===0)b.classList.add("active");
