@@ -517,6 +517,7 @@ function appendCallHistoryCard(container, message, mine) {
   const duration=parts[3]||"";
   const card=el("div","call-history-card");
   const icon=el("span","call-history-icon",cancelled?"×":(mine?"↗":"↙"));
+  if(cancelled)icon.classList.add("cancelled");
   const details=el("span","call-history-details");
   details.append(el("b","",cancelled?"Отменённый звонок":(mine?"Исходящий вызов":"Входящий вызов")));
   details.append(el("small","",(video?"Видео":"Аудио")+(cancelled?"":(" · "+duration))));
@@ -2908,6 +2909,9 @@ function showCallUI(status, incoming) {
 function showCallMini() {
   const mini = $("callMini"); if (!mini || !activeCall) return;
   $("callMiniName").textContent = callChatName(activeCall.chatId);
+  const chat = chats.find(item => item.id === activeCall.chatId);
+  const avatarSlot = mini.querySelector(".call-mini-avatar");
+  if (chat && avatarSlot) { const avatar = makeAvatar(chat,""); avatarSlot.innerHTML = avatar.innerHTML; avatarSlot.className = avatar.className + " call-mini-avatar"; }
   mini.hidden = false;
 }
 function hideCallUI() {
