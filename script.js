@@ -1762,6 +1762,13 @@ async function startApp(user) {
   await loadBlocked();
   await loadAll();
   if (!chats.some(c => c.type === "saved")) { const saved = await sb.rpc("get_or_create_saved_chat"); if (!saved.error) await loadAll(); else console.warn("Saved chat initialization:", saved.error); }
+  const inviteSender = new URLSearchParams(location.search).get("startchat");
+  if (inviteSender && inviteSender !== me.id) {
+    const { data: invitedChat, error: inviteError } = await sb.rpc("start_private_chat", { other_user: inviteSender });
+    if (!inviteError && invitedChat) { await loadAll(); openChat(invitedChat); }
+    else toast("Не удалось открыть чат по приглашению.");
+    history.replaceState({}, "", location.pathname + location.hash);
+  }
   if (typeof window.refreshMyModerationStatus === "function") window.refreshMyModerationStatus();
   subscribeRealtime();
   const admin = !!window.appStatus.is_admin;
