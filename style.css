@@ -1646,3 +1646,10 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .call-control.accept:after,.call-control.danger:after{content:none!important}
 
 @media(max-width:768px){.call-mini{top:auto!important;bottom:calc(78px + env(safe-area-inset-bottom))!important;left:12px!important;right:12px!important;width:auto!important;max-width:calc(100vw - 24px);z-index:1100}}
+
+.call-participant.speaking{box-shadow:0 0 0 3px #22c55e,0 0 28px #22c55e99}
+.call-video-stage.focused .call-participant{display:none!important}
+.call-video-stage.focused[data-focus="remote"] .remote-participant,.call-video-stage.focused[data-focus="local"] .local-participant{display:flex!important;position:absolute;inset:0;max-width:none;width:100%;height:100%;z-index:3}
+.call-focus-back{position:absolute;top:12px;left:12px;z-index:8;padding:10px 14px;border:0;border-radius:12px;background:#101827dd;color:white;font-weight:700}
+.call-focus-back[hidden]{display:none!important}
+@media(min-width:769px){.call-mini{cursor:grab;touch-action:none;user-select:none}.call-mini:active{cursor:grabbing}}
