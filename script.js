@@ -518,7 +518,7 @@ function renderMessages(opts) {
     const body = el("div", "text");
     if (m.voice_path) body.append(voicePlayer(m.voice_path, m.voice_ms));
     if (m.media_path) appendMediaPreview(body, m.media_path, m.media_type, "chat-media");
-    if (m.text) appendText(body, m.text);
+    if (m.text) appendAnimatedMessageText(body, m.text);
     const meta = el("span", "meta");
     if (m.edited_at) meta.append(el("span", "edited", "изм."));
     meta.append(document.createTextNode(fmtTime(m.created_at)));
@@ -1198,6 +1198,18 @@ const EMOJI_CATEGORIES = [
   {id:"symbols",icon:"▣",name:"Символы",items:["❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","💔","❣️","💕","💞","💓","💗","💖","💘","💝","💟","☮️","✝️","☪️","🕉️","☸️","✡️","🔯","🕎","☯️","☦️","🛐","⛎","♈","♉","♊","♋","♌","♍","♎","♏","♐","♑","♒","♓","▶️","⏸️","⏹️","⏺️","🔀","🔁","🔂","🔼","🔽","⏫","⏬","⭕","❌","❗","❓","‼️","⁉️","➕","➖","➗","✖️","♾️","💯","🔞","🚫","♻️","⚠️","✅","❎","🔱","⚜️","🔰"]},
   {id:"flags",icon:"⚑",name:"Флаги",items:["🏁","🚩","🎌","🏴","🏳️","🏳️‍🌈","🏳️‍⚧️","🇷🇺","🇺🇦","🇺🇸","🇬🇧","🇩🇪","🇫🇷","🇮🇹","🇪🇸","🇵🇹","🇯🇵","🇰🇷","🇨🇳","🇮🇳","🇧🇷","🇨🇦","🇦🇺","🇳🇿","🇹🇷","🇵🇱","🇳🇱","🇧🇪","🇸🇪","🇳🇴","🇫🇮","🇩🇰","🇨🇭","🇦🇹","🇬🇷","🇮🇱","🇪🇬","🇿🇦","🇲🇽","🇦🇷","🇨🇱","🇨🇴","🇸🇦","🇦🇪","🇸🇬","🇹🇭","🇻🇳","🇮🇩","🇵🇭","🇲🇾","🇵🇰","🇰🇿","🇺🇿","🇬🇪","🇦🇲","🇦🇿"]}
 ];
+function appendAnimatedMessageText(target,text){
+  const animated=(EMOJI_CATEGORIES.find(cat=>cat.id==="animated")||{items:[]}).items;
+  const escaped=animated.map(value=>value.replace(/[.*+?^${}()|[\]\\]/g,"\\let recentEmoji=[];")).sort((a,b)=>b.length-a.length);
+  const pattern=escaped.length?new RegExp("("+escaped.join("|")+")","gu"):null;
+  if(!pattern){appendText(target,text);return;}
+  const parts=String(text).split(pattern);
+  parts.forEach(part=>{
+    if(!part)return;
+    if(animated.includes(part)){target.append(el("span","animated-face animated-chat-face",part));}
+    else appendText(target,part);
+  });
+}
 let recentEmoji=[];
 try{recentEmoji=JSON.parse(localStorage.getItem("recentEmoji")||"[]");}catch(e){}
 let activeEmojiCategory="recent";
