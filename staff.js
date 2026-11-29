@@ -123,18 +123,29 @@
     $id("supportStaffView").style.display="block";
     const cats=(isOwner()||isModerator())?["complaint","appeal","question","bug","other"]:["question","bug","other"];
     const feedButton=$id("supportFeedReportsBtn");
+    const queuePanel=$id("reportQueueOverlay");
+    const staffLayout=document.querySelector("#supportStaffView .support-staff-layout");
+    if(queuePanel)queuePanel.style.display="none";
+    if(staffLayout)staffLayout.style.removeProperty("display");
     $id("supportCategoryTabs").innerHTML="";
-    if(feedButton){feedButton.textContent="Лента";feedButton.style.display=(window.appStatus.is_owner||window.appStatus.is_moderator)?"inline-flex":"none";$id("supportCategoryTabs").append(feedButton);}
     cats.forEach((cat,i)=>{
       const b=document.createElement("button");b.textContent=categoryLabel(cat);b.dataset.category=cat;
       if(i===0)b.classList.add("active");
       b.addEventListener("click",()=>{
         supportCategory=cat;
         $id("supportCategoryTabs").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));
+        if(queuePanel)queuePanel.style.display="none";
+        if(staffLayout)staffLayout.style.removeProperty("display");
         loadStaffTickets();
       });
       $id("supportCategoryTabs").append(b);
     });
+    if(feedButton){
+      feedButton.textContent="Лента";
+      feedButton.style.display=(window.appStatus.is_owner||window.appStatus.is_moderator)?"inline-flex":"none";
+      feedButton.classList.remove("active");
+      $id("supportCategoryTabs").append(feedButton);
+    }
     supportCategory=cats[0];
     loadStaffTickets();
     if(isOwner())loadStaffAssignees();
