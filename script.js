@@ -393,6 +393,27 @@ archiveList.addEventListener("click", (e) => {
   if (chat) openChat(chat.id);
 });
 
+let chatFolderFilter = (() => { try { return localStorage.getItem("chatFolderFilter") || "all"; } catch (e) { return "all"; } })();
+function chatFolderMatches(c) {
+  if (chatFolderFilter === "unread") return unreadCount(c) > 0;
+  if (chatFolderFilter === "private") return c.type === "private";
+  if (chatFolderFilter === "group") return c.type === "group";
+  if (chatFolderFilter === "channel") return c.type === "channel";
+  return true;
+}
+const chatFolders = $("chatFolders");
+if (chatFolders) chatFolders.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-chat-folder]");
+  if (!button) return;
+  chatFolderFilter = button.dataset.chatFolder;
+  try { localStorage.setItem("chatFolderFilter", chatFolderFilter); } catch (e) {}
+  chatFolders.querySelectorAll("[data-chat-folder]").forEach((item) => {
+    const active = item === button;
+    item.classList.toggle("active", active);
+    item.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+  renderChatList();
+});
 function renderChatList() {
   if (!me) return;
   const q = search.value.trim().toLowerCase().replace(/^@/, "");
@@ -422,10 +443,10 @@ function renderChatList() {
       serviceItem.append(serviceInfo);
       chatList.append(serviceItem);
     }
-    const main = chats.filter((c) => !c.archived && visibleInList(c));
+    const main = chats.filter((c) => !c.archived && visibleInList(c) && chatFolderMatches(c));
     main.sort((a,b)=>lastTime(b)-lastTime(a));
     main.forEach((c) => chatList.append(chatItem(c)));
-    if (!main.length) chatList.append(el("div", "list-note", "Чатов пока нет. Найдите человека по имени или @юзернейму в поиске."));
+    if (!main.length) chatList.append(el("div", "list-note", chatFolderFilter === "unread" ? "Нет непрочитанных чатов." : chatFolderFilter === "all" ? "Чатов пока нет. Найдите человека по имени или @юзернейму в поиске." : "В этой папке пока нет чатов."));
   }
   archiveList.innerHTML = "";
   const arch = chats.filter((c) => c.archived && visibleInList(c));
