@@ -2889,6 +2889,8 @@ function showCallUI(status, incoming) {
   const mini = $("callMini"); if (mini) mini.hidden = true;
   callUi.status.textContent = status;
   callUi.title.textContent = activeCall ? callChatName(activeCall.chatId) : "Звонок";
+  const callChat = activeCall && chats.find(item => item.id === activeCall.chatId);
+  if (callChat) { setAvatar(callUi.avatar, callChat); callUi.avatar.classList.add("call-avatar"); }
   const miniName = $("callMiniName"); if (miniName) miniName.textContent = callUi.title.textContent;
   const videoCall = activeCall && activeCall.kind === "video";
   callUi.remoteVideo.style.display = videoCall ? "block" : "none";
@@ -3052,6 +3054,7 @@ function watchRemoteSpeech(call,track) {
       for(let i=0;i<data.length;i++){const value=(data[i]-128)/128;energy+=value*value;}
       call.remoteSpeaking=Math.sqrt(energy/data.length)>0.035;
       if(callUi)callUi.overlay.querySelector(".call-panel").classList.toggle("speaking",call.remoteSpeaking);
+      const mini=$("callMini"); if(mini)mini.classList.toggle("speaking",call.remoteSpeaking);
       call.speechFrame=requestAnimationFrame(poll);
     };
     poll();call.speechContext=context;
@@ -3149,7 +3152,7 @@ async function handleCallSignal(chatId, signal) {
     else call.pendingCandidates.push(candidate);
   } else if (signal.type === "reject") {
     toast(signal.reason === "busy" ? "Собеседник сейчас занят" : "Звонок отклонён");
-    endCall(false);
+    endCall(false, "reject");
   } else if (signal.type === "hangup") {
     setCallStatus("Звонок завершён");
     endCall(false);
@@ -3193,7 +3196,7 @@ async function endCall(notify, signalType) {
   if(call.speechFrame)cancelAnimationFrame(call.speechFrame);
   if(call.speechContext)call.speechContext.close().catch(()=>{});
   if(call.role==="caller" && (call.connectedAt || signalType==="hangup" || signalType==="reject")) await logCallMessage(call);
-  playCallSound("end");
+  playCallSound("hangup");
   if (notify && signalType) {
     try { await sendCallSignal(call, signalType); } catch (error) { console.warn("Could not notify call peer:", error); }
   }
