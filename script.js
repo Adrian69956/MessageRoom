@@ -506,7 +506,7 @@ function renderMessages(opts) {
     const first = !prev || prev.sender_id !== m.sender_id || !sameDay(new Date(prev.created_at), d) || d - new Date(prev.created_at) > 300000;
     const div = el("div", "message " + (mine ? "mine" : "their") + (tail ? " tail" : "") + (first ? " first" : ""));
     div.dataset.id = m.id;
-    if (group && !mine && first) div.append(el("div", "sender av" + colorIndex(m.sender_id), nameOf(m.sender_id)));
+    if (group && !mine && first) { const sender=el("div","sender av"+colorIndex(m.sender_id),nameOf(m.sender_id)); if(!profiles[m.sender_id]){sender.classList.add("av-deleted");sender.textContent="👻";sender.title="Пользователь удалён";} div.append(sender); }
     if (m.reply_to) {
       const orig = c.messages.find((x) => x.id === m.reply_to);
       const q = el("div", "quote");
