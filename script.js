@@ -232,42 +232,76 @@ function renderSpecialMessage(target,value){
  return false;
 }
 
+
 function parsePollMessage(value){try{const p=JSON.parse(String(value).slice(5));return p&&p.v===1&&typeof p.question==="string"&&Array.isArray(p.options)?p:null;}catch(e){return null;}}
+const pollVoteCache=new Map();
+async function fetchPollVotes(messageId){
+ const q=await sb.from("poll_votes").select("message_id,user_id,option_index,created_at").eq("message_id",messageId);
+ if(q.error){toast("Не удалось загрузить голоса: "+q.error.message);return null;}
+ pollVoteCache.set(messageId,q.data||[]);return q.data||[];
+}
+function pollStatsFor(poll,votes){
+ const counts=poll.options.map((_,i)=>votes.filter(v=>v.option_index===i).length);
+ const total=poll.multiple?new Set(votes.map(v=>v.user_id)).size:votes.length;
+ return {counts,total};
+}
 function renderPollMessage(target,message,chat){
  const poll=parsePollMessage(message.text);if(!poll){target.textContent="Опрос недоступен";return;}
- const votes=(chat.reactions||[]).filter(r=>r.message_id===message.id&&String(r.emoji).startsWith("poll:"));
- const myVotes=votes.filter(r=>r.user_id===me.id).map(r=>Number(r.emoji.slice(5)));
- const counts=poll.options.map((_,i)=>votes.filter(r=>Number(r.emoji.slice(5))===i).length);
- const total=poll.multiple?new Set(votes.map(r=>r.user_id)).size:votes.length;
  const wrap=el("section","chat-poll");
- wrap.append(el("strong","chat-poll-question",poll.question));
+ const title=el("strong","chat-poll-question",poll.question);wrap.append(title);
+ const cached=pollVoteCache.get(message.id)||[];
+ const myVotes=cached.filter(v=>v.user_id===me.id).map(v=>v.option_index);
+ const {counts,total}=pollStatsFor(poll,cached);
  poll.options.forEach((option,i)=>{
-  const count=counts[i],chosen=myVotes.includes(i),line=el("button","poll-vote-option"+(chosen?" selected":""), "");
-  line.type="button";line.disabled=poll.closed===true;
-  const top=el("span","poll-option-top");top.append(el("span","poll-option-label",option),el("b","poll-option-count",String(count)));line.append(top);
-  const bar=el("span","poll-result-track");const fill=el("i","poll-result-fill");fill.style.width=(total?Math.round(count/total*100):0)+"%";bar.append(fill);line.append(bar);
+  const count=counts[i]||0,percent=total?Math.round(count/total*100):0,chosen=myVotes.includes(i);
+  const line=el("button","poll-vote-option"+(chosen?" selected":""),"");line.type="button";line.disabled=poll.closed===true;
+  const top=el("span","poll-option-top");top.append(el("span","poll-option-label",option),el("b","poll-option-count",count+" · "+percent+"%"));line.append(top);
+  const bar=el("span","poll-result-track");const fill=el("i","poll-result-fill");fill.style.width=percent+"%";bar.append(fill);line.append(bar);
   line.addEventListener("click",()=>voteInPoll(message,poll,i,chat));wrap.append(line);
  });
- const foot=el("div","poll-foot",total+" голосов"+(poll.multiple?" · можно выбрать несколько":""));
- if(poll.anonymous===false)foot.textContent+=" · неанонимный";
- wrap.append(foot);target.append(wrap);
+ const foot=el("button","poll-foot poll-stats-open",total+" голосов · Посмотреть результаты");foot.type="button";foot.addEventListener("click",()=>openPollStats(message,poll));wrap.append(foot);
+ target.append(wrap);
+ if(!pollVoteCache.has(message.id)){
+  fetchPollVotes(message.id).then(votes=>{if(votes&&currentId===chat.id){renderMessages();}});
+ }
 }
 async function voteInPoll(message,poll,index,chat){
  if(!Number.isInteger(index)||index<0||index>=poll.options.length)return;
- const existing=(chat.reactions||[]).filter(r=>r.message_id===message.id&&r.user_id===me.id&&String(r.emoji).startsWith("poll:"));
- const already=existing.some(r=>Number(r.emoji.slice(5))===index);
+ const existing=pollVoteCache.get(message.id)||await fetchPollVotes(message.id)||[];
+ const mine=existing.filter(v=>v.user_id===me.id);
+ const already=mine.some(v=>v.option_index===index);
  let error=null;
  if(poll.multiple){
-  if(already){const q=await sb.from("message_reactions").delete().eq("message_id",message.id).eq("user_id",me.id).eq("emoji","poll:"+index);error=q.error;}
-  else{const q=await sb.from("message_reactions").insert({message_id:message.id,user_id:me.id,emoji:"poll:"+index});error=q.error;}
+  if(already){const q=await sb.from("poll_votes").delete().eq("message_id",message.id).eq("user_id",me.id).eq("option_index",index);error=q.error;}
+  else{const q=await sb.from("poll_votes").insert({message_id:message.id,user_id:me.id,option_index:index});error=q.error;}
  }else{
-  const del=await sb.from("message_reactions").delete().eq("message_id",message.id).eq("user_id",me.id).like("emoji","poll:%");error=del.error;
-  if(!error&&!already){const q=await sb.from("message_reactions").insert({message_id:message.id,user_id:me.id,emoji:"poll:"+index});error=q.error;}
+  const del=await sb.from("poll_votes").delete().eq("message_id",message.id).eq("user_id",me.id);error=del.error;
+  if(!error&&!already){const q=await sb.from("poll_votes").insert({message_id:message.id,user_id:me.id,option_index:index});error=q.error;}
  }
  if(error){toast("Не удалось сохранить голос: "+error.message);return;}
- const q=await sb.from("message_reactions").select("message_id,user_id,emoji").eq("message_id",message.id);
- if(!q.error){chat.reactions=(chat.reactions||[]).filter(r=>r.message_id!==message.id).concat(q.data||[]);renderMessages();}
+ const votes=await fetchPollVotes(message.id);if(votes){renderMessages();if(!$("pollStatsModal").hidden)openPollStats(message,poll);}
 }
+async function openPollStats(message,poll){
+ const modal=$("pollStatsModal"),content=$("pollStatsContent");modal.hidden=false;
+ $("pollStatsTitle").textContent=poll.question;$("pollStatsSubtitle").textContent="Загрузка результатов…";content.innerHTML="";
+ const votes=await fetchPollVotes(message.id);if(!votes)return;
+ const {counts,total}=pollStatsFor(poll,votes);$("pollStatsSubtitle").textContent=total+" голосов";
+ poll.options.forEach((option,index)=>{
+  const count=counts[index]||0,percent=total?Math.round(count/total*100):0;
+  const section=el("section","poll-stat-option");
+  const head=el("div","poll-stat-head");head.append(el("b","",option),el("span","",count+" · "+percent+"%"));section.append(head);
+  const track=el("div","poll-stat-track"),fill=el("i");fill.style.width=percent+"%";track.append(fill);section.append(track);
+  const people=el("div","poll-stat-voters");
+  if(poll.anonymous){people.textContent="Анонимное голосование";}else{
+   const voters=votes.filter(v=>v.option_index===index);
+   if(!voters.length)people.textContent="Пока никто не выбрал этот вариант";
+   else voters.forEach(v=>{const person=el("div","poll-voter");const profile=profiles[v.user_id];const avatar=el("span","poll-voter-avatar",profile?.avatar_url?"":(nameOf(v.user_id)||"?").slice(0,1).toUpperCase());if(profile?.avatar_url){const img=document.createElement("img");img.src=profile.avatar_url;img.alt="";avatar.replaceChildren(img);}person.append(avatar,el("span","",nameOf(v.user_id)||"Пользователь"));people.append(person);});
+  }
+  section.append(people);content.append(section);
+ });
+}
+$("pollStatsClose").addEventListener("click",()=>$("pollStatsModal").hidden=true);
+$("pollStatsModal").addEventListener("click",e=>{if(e.target===$("pollStatsModal"))$("pollStatsModal").hidden=true;});
 
 function appendAnimatedMessageText(target, value) {
   target.innerHTML = markdownToEditorHtml(String(value || ""));
@@ -1816,6 +1850,18 @@ async function toggleMessageReaction(m,emoji){
   if(q.error){toast("Реакция сохранена, но не удалось обновить список");return;}
   c.reactions=q.data||[];renderMessages();
 }
+
+async function deleteMessage(message){
+ const c=currentChat();if(!c||!message)return;
+ if(!confirm("Удалить это сообщение у всех участников чата?"))return;
+ const {error}=await sb.from("messages").delete().eq("id",message.id).select("id").maybeSingle();
+ if(error){toast("Не удалось удалить сообщение: "+error.message);return;}
+ if(message.media_path)await sb.storage.from("chat-media").remove([message.media_path]).catch(()=>{});
+ if(message.voice_path)await sb.storage.from("chat-voice").remove([message.voice_path]).catch(()=>{});
+ pollVoteCache.delete(message.id);
+ removeMessage(message.id);toast("Сообщение удалено");
+}
+
 function messageMenu(x,y,id){
   const c=currentChat(),m=c&&c.messages.find(k=>k.id===id);if(!m)return;
   const mine=m.sender_id===me.id;
