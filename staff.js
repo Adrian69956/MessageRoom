@@ -226,6 +226,11 @@
   }));
   updateSupportCategoryFields();
 
+  const initialSupportFile = $id("supportInitialFile");
+  if (initialSupportFile) initialSupportFile.addEventListener("change", () => {
+    const name = $id("supportInitialFileName");
+    if (name) name.textContent = initialSupportFile.files?.[0]?.name || "Файл не выбран";
+  });
   $id("supportCreate").addEventListener("click",async()=>{
     const category=$id("supportCategory").value;
     if(!category){showMsg("supportCreateMsg","Сначала выбери категорию обращения.",true);return;}
