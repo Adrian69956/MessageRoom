@@ -197,7 +197,7 @@ function isOnline(uid) { const p = presence[uid]; return !!(p && p.last_seen && 
 function chatStatus(c) {
   if (c.type === "notice") return { text: "личные уведомления", online: false };
   if (isSystemChat(c)) return { text: "служебные уведомления", online: false };
-  if (c.type !== "private") return { text: c.members.length + (c.type === "channel" ? " подписч." : " участн."), online: false };
+  if (c.type !== "private") return { text: c.members.length + (c.type === "channel" ? " подписчиков" : " участников"), online: false };
   if (isTyping(c)) return { text: "печатает...", online: true };
   const uid = otherUserId(c);
   return { text: lastSeenText(uid), online: isOnline(uid) };
@@ -1183,18 +1183,41 @@ input.addEventListener("keydown", (e) => {
 });
 input.addEventListener("input", () => { autoGrow(); sendTyping(); });
 
-// Смайлики
+// Категории эмодзи в стиле мессенджеров
 const emojiPanel = $("emojiPanel");
-Array.from(EMOJI.matchAll(/\p{Extended_Pictographic}\uFE0F?/gu)).forEach(([e]) => {
-  const b = el("button", "", e);
-  b.addEventListener("click", () => {
-    const pos = input.selectionStart || input.value.length;
-    input.value = input.value.slice(0, pos) + e + input.value.slice(input.selectionEnd || pos);
-    input.focus(); input.selectionStart = input.selectionEnd = pos + e.length; autoGrow();
-  });
-  emojiPanel.append(b);
-});
-$("emojiBtn").addEventListener("click", (e) => { e.stopPropagation(); emojiPanel.classList.toggle("show"); });
+const EMOJI_CATEGORIES = [
+  {id:"recent",icon:"◷",name:"Недавние",items:[]},
+  {id:"animated",icon:"✺",name:"Анимированные лица",items:["😀","😃","😄","😁","😆","😅","😂","🤣","🥹","😊","😍","🥰","😘","😜","🤪","🤗","🤔","😎","😭","😡"]},
+  {id:"faces",icon:"☻",name:"Эмоции",items:["😀","😃","😄","😁","😆","😅","😂","🤣","🥲","🥹","☺️","😊","😇","🙂","🙃","😉","😍","🥰","😘","😗","😋","😛","😜","🤪","🤨","🧐","🤓","😎","🥸","🤩","🥳","😏","😒","😞","😔","😟","😕","🙁","☹️","😣","😖","😫","😩","🥺","😢","😭","😤","😠","😡","🤬","🤯","😳","🥵","🥶","😱","😨","😰","😥","😓","🤗","🤔","🫣","🤭","🫢","🫡","🤫","🫠","🤥","😶","🫥","😐","😑","😬","🙄","😯","😦","😧","😮","😲","🥱","😴","🤤","😪","😵","🤐","🥴","🤢","🤮","🤧","😷","🤒","🤕"]},
+  {id:"hands",icon:"♧",name:"Жесты",items:["👋","🤚","🖐️","✋","🖖","👌","🤌","🤏","✌️","🤞","🫰","🤟","🤘","🤙","👈","👉","👆","👇","☝️","👍","👎","✊","👊","🤛","🤜","👏","🙌","👐","🤲","🤝","🙏","✍️","💅","🤳"]},
+  {id:"nature",icon:"♧",name:"Животные и природа",items:["🐶","🐱","🐭","🐹","🐰","🦊","🐻","🐼","🐻‍❄️","🐨","🐯","🦁","🐮","🐷","🐸","🐵","🙈","🙉","🙊","🐔","🐧","🐦","🦆","🦅","🦉","🦇","🐺","🐗","🐴","🦄","🐝","🪱","🦋","🐌","🐞","🐢","🐍","🦎","🐙","🦑","🦀","🐠","🐟","🐬","🐳","🦈","🐊","🌵","🌲","🌳","🌴","🌱","🌷","🌹","🌻","🌼","🌸","🍀","🍁","🍄","🌎","🌈","☀️","🌙","⭐","⚡","🔥","❄️"]},
+  {id:"food",icon:"♨",name:"Еда и напитки",items:["🍏","🍎","🍐","🍊","🍋","🍌","🍉","🍇","🍓","🫐","🍈","🍒","🍑","🥭","🍍","🥥","🥝","🍅","🍆","🥑","🥦","🥬","🥒","🌶️","🫑","🌽","🥕","🧄","🧅","🥔","🍠","🥐","🥯","🍞","🥖","🥨","🧀","🥚","🍳","🧈","🥞","🧇","🥓","🍗","🍖","🌭","🍔","🍟","🍕","🥪","🌮","🌯","🥗","🍝","🍜","🍲","🍛","🍣","🍱","🥟","🍤","🍙","🍚","🍘","🍥","🥠","🍦","🍧","🍨","🍩","🍪","🎂","🍰","🧁","🍫","🍬","🍭","☕","🫖","🥤","🧋","🧃","🍺","🍷"]},
+  {id:"sport",icon:"⚽",name:"Спорт",items:["⚽","🏀","🏈","⚾","🥎","🎾","🏐","🏉","🥏","🎱","🪀","🏓","🏸","🏒","🏑","🥍","🏏","🪃","🥅","⛳","🪁","🏹","🎣","🤿","🥊","🥋","🎽","🛹","🛼","⛸️","🥌","🎿","⛷️","🏂","🏋️","🤼","🤸","⛹️","🤺","🏇","🧘","🏄","🏊","🚴","🚵","🧗","🏆","🥇","🥈","🥉","🏅","🎖️"]},
+  {id:"travel",icon:"🚘",name:"Путешествия и транспорт",items:["🚗","🚕","🚙","🚌","🚎","🏎️","🚓","🚑","🚒","🚐","🛻","🚚","🚛","🚜","🛵","🏍️","🚲","🛴","🚏","🛣️","🛤️","🚦","🚥","🚧","⚓","⛵","🛶","🚤","🛳️","⛴️","🚢","✈️","🛩️","🛫","🛬","💺","🚁","🚟","🚠","🚡","🚀","🛸","🚉","🚆","🚇","🚄","🚅","🚈","🚂","🚃","🚋","🚝","🚞","🚊","🚍","🚘","🏖️","🏝️","🏕️","🏜️","🌋","⛰️","🏔️","🗻","🏰","🏯","🏟️","🎡","🎢","🎠"]},
+  {id:"objects",icon:"♧",name:"Предметы",items:["💡","🔦","🕯️","🪔","🧯","🛢️","💸","💵","💴","💶","💷","💰","💳","🪙","⚖️","🧰","🔧","🔨","⚒️","🛠️","⛏️","🪓","🔩","⚙️","🧲","🔫","💣","🧨","🔪","🗡️","⚔️","🛡️","🚬","⚰️","⚱️","🏺","🔮","📿","🧿","💎","📱","💻","⌨️","🖥️","🖨️","🖱️","🕹️","💾","💿","📷","📸","📹","🎥","📞","☎️","📺","📻","🎙️","⏰","⌚","🔋","🔌","💡","📚","📖","✏️","🖊️","📝","📌","📎","✂️","🗂️","📦","🎁","🧸","🪄","🧹","🧺","🧻","🚿","🛁","🔑","🗝️"]},
+  {id:"symbols",icon:"▣",name:"Символы",items:["❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","💔","❣️","💕","💞","💓","💗","💖","💘","💝","💟","☮️","✝️","☪️","🕉️","☸️","✡️","🔯","🕎","☯️","☦️","🛐","⛎","♈","♉","♊","♋","♌","♍","♎","♏","♐","♑","♒","♓","▶️","⏸️","⏹️","⏺️","🔀","🔁","🔂","🔼","🔽","⏫","⏬","⭕","❌","❗","❓","‼️","⁉️","➕","➖","➗","✖️","♾️","💯","🔞","🚫","♻️","⚠️","✅","❎","🔱","⚜️","🔰"]},
+  {id:"flags",icon:"⚑",name:"Флаги",items:["🏁","🚩","🎌","🏴","🏳️","🏳️‍🌈","🏳️‍⚧️","🇷🇺","🇺🇦","🇺🇸","🇬🇧","🇩🇪","🇫🇷","🇮🇹","🇪🇸","🇵🇹","🇯🇵","🇰🇷","🇨🇳","🇮🇳","🇧🇷","🇨🇦","🇦🇺","🇳🇿","🇹🇷","🇵🇱","🇳🇱","🇧🇪","🇸🇪","🇳🇴","🇫🇮","🇩🇰","🇨🇭","🇦🇹","🇬🇷","🇮🇱","🇪🇬","🇿🇦","🇲🇽","🇦🇷","🇨🇱","🇨🇴","🇸🇦","🇦🇪","🇸🇬","🇹🇭","🇻🇳","🇮🇩","🇵🇭","🇲🇾","🇵🇰","🇰🇿","🇺🇿","🇬🇪","🇦🇲","🇦🇿"]}
+];
+let recentEmoji=[];
+try{recentEmoji=JSON.parse(localStorage.getItem("recentEmoji")||"[]");}catch(e){}
+let activeEmojiCategory="recent";
+const emojiInsert=e=>{const pos=input.selectionStart||input.value.length;input.value=input.value.slice(0,pos)+e+input.value.slice(input.selectionEnd||pos);input.focus();input.selectionStart=input.selectionEnd=pos+e.length;autoGrow();recentEmoji=[e,...recentEmoji.filter(x=>x!==e)].slice(0,32);try{localStorage.setItem("recentEmoji",JSON.stringify(recentEmoji));}catch(err){}};
+emojiPanel.innerHTML='<div class="emoji-category-bar" id="emojiCategoryBar"></div><div class="emoji-category-content" id="emojiCategoryContent"></div>';
+const emojiCategoryBar=emojiPanel.querySelector("#emojiCategoryBar"),emojiCategoryContent=emojiPanel.querySelector("#emojiCategoryContent");
+function renderEmojiCategories(selected){
+  activeEmojiCategory=selected||activeEmojiCategory;
+  emojiCategoryBar.innerHTML="";
+  EMOJI_CATEGORIES.forEach(cat=>{const b=el("button","emoji-category"+(cat.id===activeEmojiCategory?" active":""));b.type="button";b.textContent=cat.icon;b.title=cat.name;b.setAttribute("aria-label",cat.name);b.addEventListener("click",()=>renderEmojiCategories(cat.id));emojiCategoryBar.append(b);});
+  emojiCategoryContent.innerHTML="";
+  const cat=EMOJI_CATEGORIES.find(x=>x.id===activeEmojiCategory)||EMOJI_CATEGORIES[0];
+  const list=cat.id==="recent"?recentEmoji:cat.items;
+  const grid=el("div","emoji-grid");
+  list.forEach(e=>{const b=el("button",cat.id==="animated"?"animated-face":"",e);b.type="button";b.addEventListener("click",()=>emojiInsert(e));grid.append(b);});
+  if(!list.length)grid.append(el("div","emoji-empty","Недавно использованные эмодзи появятся здесь"));
+  emojiCategoryContent.append(grid);
+}
+renderEmojiCategories("recent");
+$("emojiBtn").addEventListener("click",e=>{e.stopPropagation();emojiPanel.classList.toggle("show");if(emojiPanel.classList.contains("show"))renderEmojiCategories(activeEmojiCategory);});
 
 async function deleteMessage(m) {
   if (!confirm("Удалить сообщение у всех?")) return;
@@ -1534,7 +1557,7 @@ function showCtx(x, y, items) {
 function closeMenus() { ctxMenu.style.display = "none"; mainMenu.classList.remove("open"); }
 async function toggleMessageReaction(m,emoji){const c=currentChat();if(!c||!m)return;const mine=(c.reactions||[]).find(r=>r.message_id===m.id&&r.user_id===me.id);let result;if(mine&&mine.emoji===emoji)result=await sb.from("message_reactions").delete().eq("message_id",m.id).eq("user_id",me.id);else if(mine)result=await sb.from("message_reactions").update({emoji}).eq("message_id",m.id).eq("user_id",me.id);else result=await sb.from("message_reactions").insert({message_id:m.id,user_id:me.id,emoji});if(result.error){toast("Не удалось поставить реакцию: "+result.error.message);return;}const q=await sb.from("message_reactions").select("message_id,user_id,emoji").in("message_id",c.messages.map(x=>x.id));c.reactions=q.data||[];renderMessages();}
 function messageMenu(x,y,id){const c=currentChat(),m=c&&c.messages.find(k=>k.id===id);if(!m)return;const mine=m.sender_id===me.id;showCtx(x,y,[canWrite(c)&&{label:"Ответить",icon:ICONS.reply,action:()=>startReply(m)},{label:"Копировать текст",icon:ICONS.copy,action:()=>copyText(m.text||"", "Текст скопирован")},mine&&canWrite(c)&&m.text&&{label:"Изменить",icon:ICONS.edit,action:()=>startEdit(m)},mine&&{label:"Удалить",icon:ICONS.trash,danger:true,action:()=>deleteMessage(m)}]);
- const bar=el("div","message-reaction-toolbar");["❤️","👍","🔥","😂","😮","😢","👏"].forEach(emoji=>{const b=el("button","message-reaction-choice",emoji);b.type="button";b.addEventListener("click",()=>{closeMenus();toggleMessageReaction(m,emoji);});bar.append(b);});const more=el("button","message-reaction-more","⌄");more.type="button";more.title="Все эмодзи";more.addEventListener("click",e=>{e.stopPropagation();let picker=bar.querySelector(".message-emoji-picker");if(picker){picker.remove();return;}picker=el("div","message-emoji-picker");Array.from(EMOJI.matchAll(/\p{Extended_Pictographic}\uFE0F?/gu)).forEach(([emoji])=>{const b=el("button","",emoji);b.type="button";b.addEventListener("click",()=>{closeMenus();toggleMessageReaction(m,emoji);});picker.append(b);});bar.append(picker);});bar.append(more);ctxMenu.prepend(bar);ctxMenu.style.left=Math.max(8,Math.min(x,window.innerWidth-ctxMenu.offsetWidth-8))+"px";ctxMenu.style.top=Math.max(8,Math.min(y,window.innerHeight-ctxMenu.offsetHeight-8))+"px";}
+ const bar=el("div","message-reaction-toolbar");["❤️","👍","🔥","😂","😮"].forEach(emoji=>{const b=el("button","message-reaction-choice",emoji);b.type="button";b.addEventListener("click",()=>{closeMenus();toggleMessageReaction(m,emoji);});bar.append(b);});const more=el("button","message-reaction-more","➜");more.type="button";more.title="Все доступные реакции";more.addEventListener("click",e=>{e.stopPropagation();let picker=bar.querySelector(".message-emoji-picker");if(picker){picker.remove();return;}picker=el("div","message-emoji-picker");Array.from(EMOJI.matchAll(/\p{Extended_Pictographic}\uFE0F?/gu)).forEach(([emoji])=>{const b=el("button","",emoji);b.type="button";b.addEventListener("click",()=>{closeMenus();toggleMessageReaction(m,emoji);});picker.append(b);});bar.append(picker);});bar.append(more);ctxMenu.prepend(bar);ctxMenu.style.left=Math.max(8,Math.min(x,window.innerWidth-ctxMenu.offsetWidth-8))+"px";ctxMenu.style.top=Math.max(8,Math.min(y,window.innerHeight-ctxMenu.offsetHeight-8))+"px";}
 
 function chatMenuFor(x, y, c) {
   showCtx(x, y, [
@@ -2021,7 +2044,6 @@ function openChatSettings(c) {
   const dialog = el("section","chat-settings-dialog");
   dialog.innerHTML = '<div class="chat-settings-top"><div><span class="chat-settings-kicker">УПРАВЛЕНИЕ</span><h2>Настройки '+(c.type==="channel"?"канала":"чата")+'</h2></div><button type="button" class="chat-settings-close" id="csClose" aria-label="Закрыть">×</button></div>'+
     '<label>Название</label><input id="csTitle" maxlength="80">'+
-    '<label>Фото чата</label><input id="csPhoto" type="file" accept="image/*">'+
     '<label>Описание</label><textarea id="csDescription" maxlength="1000"></textarea>'+
     '<label>Тип чата</label><select id="csVisibility"><option value="private">Приватный</option><option value="public">Публичный</option></select>'+
     '<label>Юзернейм (смена раз в 14 дней)</label><input id="csUsername" maxlength="32" placeholder="username">'+
@@ -2068,14 +2090,6 @@ function openChatSettings(c) {
       saveChatPrefs(c.id,{hidePreview:$c("csHidePreview").checked,compact:$c("csCompact").checked,enterSend:$c("csEnterSend").checked});
       const {error}=await sb.rpc("update_chat_settings",{p_chat_id:c.id,p_title:$c("csTitle").value.trim(),p_description:$c("csDescription").value,p_username:username,p_visibility:$c("csVisibility").value,p_join_approval:$c("csApproval").checked,p_history_visible:$c("csHistory").checked,p_slow_mode_seconds:Number($c("csSlow").value),p_reactions_enabled:$c("csReactionsEnabled").checked,p_can_send_media:$c("csMedia").checked,p_allowed_reactions:[...$c("csReactions").querySelectorAll("input:checked")].map(x=>x.value),p_allow_polls:$c("csPolls").checked,p_allow_links:$c("csLinks").checked,p_protect_content:$c("csProtect").checked,p_sign_messages:$c("csSign").checked,p_hide_member_list:$c("csHideMembers").checked});
       if(error)throw error;
-      const photo=$c("csPhoto").files[0];
-      if(photo){
-        if(!photo.type.startsWith("image/")||photo.size>5*1024*1024)throw new Error("Фото должно быть изображением до 5 МБ");
-        const path=c.id+"/profile-"+Date.now()+"."+((photo.name.match(/\.([a-z0-9]{2,5})$/i)||[])[1]||"jpg");
-        const up=await sb.storage.from("avatars").upload(path,photo,{contentType:photo.type,upsert:true});if(up.error)throw up.error;
-        const pub=sb.storage.from("avatars").getPublicUrl(path);
-        const upd=await sb.from("chats").update({photo_path:pub.data.publicUrl}).eq("id",c.id);if(upd.error)throw upd.error;
-      }
       overlay.remove();await loadAll();if(currentId===c.id)refreshInfo();toast("Настройки сохранены");
     }catch(error){const m={username_cooldown:"Юзернейм можно менять раз в 14 дней.",username_taken:"Этот юзернейм уже занят.",invalid_public_username:"Публичный юзернейм: 5–32 символа, латиница, цифры и _.",not_allowed:"Недостаточно прав для изменения настроек."};$c("csError").textContent=m[error.message]||error.message||"Не удалось сохранить";button.disabled=false;button.textContent="Сохранить";}
   };
@@ -2090,6 +2104,13 @@ function refreshInfo() {
   const av = $("infoAvatar");
   setAvatar(av, c);
   av.onclick = () => { if (p && p.avatar_url) { $("photoViewerImg").src = p.avatar_url; $("photoViewer").classList.add("open"); } };
+  const canEditChatPhoto=["group","channel"].includes(c.type)&&["owner","admin"].includes(c.role);
+  if(canEditChatPhoto){
+    av.classList.add("profile-avatar-editable");
+    const edit=el("button","profile-avatar-edit","✎");edit.type="button";edit.title="Изменить фото";
+    edit.addEventListener("click",e=>{e.stopPropagation();const picker=el("input");picker.type="file";picker.accept="image/*";picker.onchange=async()=>{const file=picker.files&&picker.files[0];if(!file)return;if(!file.type.startsWith("image/")||file.size>5*1024*1024){toast("Выберите изображение до 5 МБ");return;}edit.disabled=true;try{const ext=(file.name.match(/\.([a-z0-9]{2,5})$/i)||[])[1]||"jpg";const path=c.id+"/profile-"+Date.now()+"."+ext;const up=await sb.storage.from("avatars").upload(path,file,{contentType:file.type,upsert:true});if(up.error)throw up.error;const pub=sb.storage.from("avatars").getPublicUrl(path);const upd=await sb.from("chats").update({photo_path:pub.data.publicUrl}).eq("id",c.id);if(upd.error)throw upd.error;c.photo_path=pub.data.publicUrl;refreshInfo();renderChatList();toast("Фото обновлено");}catch(err){toast("Не удалось изменить фото: "+(err.message||"ошибка"));}finally{edit.disabled=false;}};picker.click();});
+    av.append(edit);
+  }
   $("infoName").innerHTML = ""; $("infoName").append(el("span", "", chatTitle(c)));
   if (isSystemChat(c)) $("infoName").append(svgEl(ICONS.verified, "vbadge"));
   const st = chatStatus(c);
