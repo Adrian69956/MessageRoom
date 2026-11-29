@@ -2601,7 +2601,7 @@ function postCard(post) {
 
   if (post.text) {
     const text = el("div", "post-text");
-    appendText(text, post.text);
+    appendAnimatedMessageText(text, post.text);
     card.append(text);
   }
   if (post.voice_path) card.append(voicePlayer(post.voice_path, post.voice_ms));
@@ -2800,7 +2800,28 @@ if (feedBackButton) feedBackButton.addEventListener("click", exitFeed);
 const feedRefreshButton = $("feedRefresh");
 if (feedRefreshButton) feedRefreshButton.addEventListener("click", () => loadFeed());
 const postTextField = $("postText");
+
 if (postTextField) postTextField.addEventListener("input", updatePostCount);
+document.querySelectorAll("[data-feed-format]").forEach(button => button.addEventListener("click", () => {
+  const field = $("postText"), kind = button.dataset.feedFormat;
+  const start = field.selectionStart ?? field.value.length, end = field.selectionEnd ?? start;
+  const selected = field.value.slice(start, end);
+  let before = "", after = "", insert = selected;
+  if (kind === "bold") { before = "**"; after = "**"; }
+  if (kind === "italic") { before = "*"; after = "*"; }
+  if (kind === "quote") { before = "> "; after = ""; }
+  if (kind === "link") {
+    const url = prompt("Вставьте ссылку (https://…)");
+    if (!url) return;
+    let safe; try { safe = new URL(url); } catch (_) { toast("Некорректная ссылка"); return; }
+    if (!["http:","https:"].includes(safe.protocol)) { toast("Разрешены только http и https"); return; }
+    insert = "[" + (selected || safe.hostname) + "](" + safe.href + ")";
+  }
+  const replacement = before + insert + after;
+  field.setRangeText(replacement, start, end, "select");
+  field.focus(); updatePostCount();
+}));
+
 const postMediaInput = $("postMediaFile");
 if (postMediaInput) postMediaInput.addEventListener("change", async () => { const f = postMediaInput.files[0]; if (!f) return; const err = await validateMediaFile(f, true); if (err) { toast(err); postMediaInput.value = ""; return; } const name = $("postMediaName"); if (name) name.textContent = f.name; });
 const postSendButton = $("postSend");
