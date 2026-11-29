@@ -2822,7 +2822,7 @@ function initCallUI() {
   modal.hidden = true;
   modal.innerHTML = `
     <section class="call-panel" role="dialog" aria-modal="true" aria-labelledby="callTitle">
-      <div class="call-panel-top"><span class="call-live-dot"></span><span id="callStatus">Подключение…</span><button type="button" id="callClose" class="call-close" aria-label="Закрыть">×</button></div>
+      <div class="call-panel-top"><span class="call-live-dot"></span><span id="callStatus">Подключение…</span><span id="callDuration">00:00</span><button type="button" id="callClose" class="call-close" aria-label="Свернуть">−</button></div>
       <h2 id="callTitle">Звонок</h2>
       <div class="call-video-stage">
         <video id="callRemoteVideo" autoplay playsinline></video>
@@ -2836,6 +2836,7 @@ function initCallUI() {
         <button type="button" id="callMic" class="call-control" hidden>🎙 Выкл. микрофон</button>
         <button type="button" id="callCamera" class="call-control" hidden>📷 Выкл. камеру</button>
         <button type="button" id="callFlip" class="call-control" hidden>↻ Камера</button>
+        <button type="button" id="callShare" class="call-control" hidden>▣ Экран</button>
         <button type="button" id="callHangup" class="call-control danger" hidden>Завершить</button>
       </div>
     </section>`;
@@ -2844,25 +2845,36 @@ function initCallUI() {
     overlay: modal, status: $("callStatus"), title: $("callTitle"), avatar: $("callAvatar"),
     remoteVideo: $("callRemoteVideo"), localVideo: $("callLocalVideo"), remoteAudio: $("callRemoteAudio"),
     accept: $("callAccept"), decline: $("callDecline"), mic: $("callMic"), camera: $("callCamera"),
-    flip: $("callFlip"), hangup: $("callHangup")
+    flip: $("callFlip"), share: $("callShare"), hangup: $("callHangup"), duration: $("callDuration")
   };
   $("callAccept").addEventListener("click", acceptIncomingCall);
   $("callDecline").addEventListener("click", () => endCall(true, "reject"));
   $("callHangup").addEventListener("click", () => endCall(true, "hangup"));
   $("callClose").addEventListener("click", () => {
-    if (activeCall) endCall(true, "hangup");
+    if (activeCall) { callUi.overlay.hidden = true; showCallMini(); }
     else hideCallUI();
   });
   $("callMic").addEventListener("click", toggleCallMic);
   $("callCamera").addEventListener("click", toggleCallCamera);
   $("callFlip").addEventListener("click", flipCallCamera);
+  $("callShare").addEventListener("click", toggleCallScreenShare);
+  const mini = document.createElement("button");
+  mini.id = "callMini"; mini.type = "button"; mini.className = "call-mini"; mini.hidden = true;
+  mini.innerHTML = '<span class="call-mini-avatar">☎</span><span class="call-mini-meta"><b id="callMiniName">Звонок</b><small id="callMiniTime">Соединение…</small></span><span class="call-mini-end" title="Сбросить">☎</span>';
+  document.body.append(mini);
+  mini.addEventListener("click", event => {
+    if (event.target.closest(".call-mini-end")) endCall(true, "hangup");
+    else { callUi.overlay.hidden = false; mini.hidden = true; }
+  });
 }
 function showCallUI(status, incoming) {
   if (!callUi) initCallUI();
   if (!callUi) return;
   callUi.overlay.hidden = false;
+  const mini = $("callMini"); if (mini) mini.hidden = true;
   callUi.status.textContent = status;
   callUi.title.textContent = activeCall ? callChatName(activeCall.chatId) : "Звонок";
+  const miniName = $("callMiniName"); if (miniName) miniName.textContent = callUi.title.textContent;
   const videoCall = activeCall && activeCall.kind === "video";
   callUi.remoteVideo.style.display = videoCall ? "block" : "none";
   callUi.localVideo.style.display = videoCall ? "block" : "none";
@@ -2874,16 +2886,91 @@ function showCallUI(status, incoming) {
   callUi.camera.hidden = incoming || !videoCall || !activeCall || !activeCall.localStream;
   callUi.flip.hidden = incoming || !videoCall || !activeCall || !activeCall.localStream;
   callUi.hangup.hidden = incoming;
+  callUi.share.hidden = incoming || !videoCall || !activeCall || !activeCall.localStream;
+}
+function showCallMini() {
+  const mini = $("callMini"); if (!mini || !activeCall) return;
+  $("callMiniName").textContent = callChatName(activeCall.chatId);
+  mini.hidden = false;
 }
 function hideCallUI() {
   if (!callUi) return;
   callUi.overlay.hidden = true;
+  const mini = $("callMini"); if (mini) mini.hidden = true;
   callUi.remoteVideo.srcObject = null;
   callUi.localVideo.srcObject = null;
   callUi.remoteAudio.srcObject = null;
 }
 function setCallStatus(value) {
   if (callUi) callUi.status.textContent = value;
+  const miniTime = $("callMiniTime"); if (miniTime) miniTime.textContent = value;
+}
+function playCallSound(kind) {
+  let context = null, timer = null, stopped = false;
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return () => {};
+    context = new AudioContextClass();
+    const play = () => {
+      if (stopped) return;
+      const notes = kind === "incoming" ? [660,880] : kind === "outgoing" ? [440,554] : [740,520];
+      notes.forEach((frequency,index) => {
+        const oscillator = context.createOscillator(), gain = context.createGain();
+        oscillator.type = "sine"; oscillator.frequency.value = frequency;
+        const start = context.currentTime + index * 0.16;
+        gain.gain.setValueAtTime(0.0001,start);
+        gain.gain.exponentialRampToValueAtTime(kind === "end" ? 0.035 : 0.025,start+0.035);
+        gain.gain.exponentialRampToValueAtTime(0.0001,start+0.22);
+        oscillator.connect(gain); gain.connect(context.destination);
+        oscillator.start(start); oscillator.stop(start+0.24);
+      });
+    };
+    play();
+    if (kind !== "end") timer = setInterval(play,kind === "incoming" ? 1150 : 1850);
+  } catch (_) {}
+  return () => { stopped=true; if(timer)clearInterval(timer); if(context && context.state!=="closed")context.close().catch(()=>{}); };
+}
+function startCallClock(call) {
+  clearInterval(call.clockTimer);
+  const update = () => {
+    if (activeCall !== call || !call.connectedAt) return;
+    const seconds = Math.floor((Date.now()-call.connectedAt)/1000);
+    const value = String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+    if(callUi)callUi.duration.textContent=value;
+    const miniTime=$("callMiniTime"); if(miniTime)miniTime.textContent=value;
+  };
+  update(); call.clockTimer=setInterval(update,1000);
+}
+async function logCallMessage(call) {
+  if (!call || call.role !== "caller") return;
+  const seconds=call.connectedAt?Math.max(0,Math.floor((Date.now()-call.connectedAt)/1000)):0;
+  const time=new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
+  const kind=call.kind==="video"?"видеозвонок":"аудиозвонок";
+  const detail=call.connectedAt
+    ? "Исходящий вызов · "+kind+" · "+String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0")
+    : "Отменённый звонок · "+kind;
+  try {
+    const {data,error}=await sb.from("messages").insert({chat_id:call.chatId,text:"☎ "+detail+" · "+time}).select().single();
+    if(!error&&data)addMessage(data,true); else if(error)console.warn("Call history:",error.message);
+  } catch(error){console.warn("Call history:",error);}
+}
+async function toggleCallScreenShare() {
+  const call=activeCall;
+  if(!call||!call.peer||!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){toast("Демонстрация экрана недоступна в этом браузере или на этом устройстве");return;}
+  try {
+    if(call.screenStream){
+      const camera=call.localStream&&call.localStream.getVideoTracks()[0];
+      const sender=call.peer.getSenders().find(item=>item.track&&item.track.kind==="video");
+      if(sender)await sender.replaceTrack(camera||null);
+      call.screenStream.getTracks().forEach(track=>track.stop());call.screenStream=null;callUi.share.textContent="▣ Экран";return;
+    }
+    const stream=await navigator.mediaDevices.getDisplayMedia({video:true});
+    const track=stream.getVideoTracks()[0];
+    const sender=call.peer.getSenders().find(item=>item.track&&item.track.kind==="video");
+    if(!sender){stream.getTracks().forEach(item=>item.stop());toast("Для демонстрации нужен видеозвонок");return;}
+    await sender.replaceTrack(track);call.screenStream=stream;callUi.share.textContent="Остановить экран";
+    track.addEventListener("ended",()=>{if(activeCall===call&&call.screenStream)toggleCallScreenShare();},{once:true});
+  } catch(error){if(error.name!=="NotAllowedError")toast("Не удалось начать демонстрацию экрана");}
 }
 async function ensureCallChannel(chatId) {
   if (callChannels.has(chatId)) return callChannels.get(chatId).ready;
@@ -2941,6 +3028,22 @@ async function acquireCallMedia(kind, facingMode) {
     video: kind === "video" ? { facingMode: facingMode || "user", width: { ideal: 1280 }, height: { ideal: 720 } } : false
   });
 }
+function watchRemoteSpeech(call,track) {
+  try {
+    const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;
+    const context=new AudioContextClass(),source=context.createMediaStreamSource(new MediaStream([track])),analyser=context.createAnalyser();
+    analyser.fftSize=512;source.connect(analyser);const data=new Uint8Array(analyser.fftSize);
+    const poll=()=>{
+      if(activeCall!==call||track.readyState==="ended"){context.close().catch(()=>{});return;}
+      analyser.getByteTimeDomainData(data);let energy=0;
+      for(let i=0;i<data.length;i++){const value=(data[i]-128)/128;energy+=value*value;}
+      call.remoteSpeaking=Math.sqrt(energy/data.length)>0.035;
+      if(callUi)callUi.overlay.querySelector(".call-panel").classList.toggle("speaking",call.remoteSpeaking);
+      call.speechFrame=requestAnimationFrame(poll);
+    };
+    poll();call.speechContext=context;
+  }catch(_){}
+}
 function createCallPeer(call) {
   const pc = new RTCPeerConnection({ iceServers: CALL_ICE_SERVERS });
   call.peer = pc;
@@ -2951,6 +3054,7 @@ function createCallPeer(call) {
     }
   };
   pc.ontrack = event => {
+    if (event.track && event.track.kind === "audio") watchRemoteSpeech(call,event.track);
     const tracks = event.streams && event.streams[0] ? event.streams[0].getTracks() : [event.track];
     tracks.forEach(track => {
       if (!call.remoteStream.getTracks().some(existing => existing.id === track.id)) call.remoteStream.addTrack(track);
@@ -2961,10 +3065,16 @@ function createCallPeer(call) {
     }
   };
   pc.onconnectionstatechange = () => {
-    if (activeCall !== call) return;
-    if (pc.connectionState === "connected") setCallStatus("На связи");
-    else if (pc.connectionState === "connecting") setCallStatus("Соединение…");
-    else if (pc.connectionState === "failed") { toast("Не удалось установить соединение. Попробуйте ещё раз."); endCall(false); }
+    if(activeCall!==call)return;
+    if(pc.connectionState==="connected"){
+      clearTimeout(call.disconnectTimer);
+      if(!call.connectedAt){call.connectedAt=Date.now();startCallClock(call);if(call.stopTone){call.stopTone();call.stopTone=null;}playCallSound("end");}
+      setCallStatus("На связи");
+    }else if(pc.connectionState==="connecting")setCallStatus("Соединение…");
+    else if(pc.connectionState==="disconnected"){
+      setCallStatus("Восстанавливаем связь…");
+      call.disconnectTimer=setTimeout(()=>{if(activeCall===call&&pc.connectionState==="disconnected")endCall(false);},12000);
+    }else if(pc.connectionState==="failed"){toast("Не удалось установить соединение. Возможно, требуется TURN-сервер.");endCall(false);}
   };
   call.localStream.getTracks().forEach(track => pc.addTrack(track, call.localStream));
   return pc;
@@ -2977,6 +3087,7 @@ async function startCall(kind) {
   activeCall = { id: callRandomId(), chatId: chat.id, remoteId, kind, role: "caller", localStream: null, remoteStream: null, peer: null, pendingCandidates: [], facingMode: "user" };
   const call = activeCall;
   showCallUI("Подготовка звонка…", false);
+  call.stopTone=playCallSound("outgoing");
   try {
     await ensureCallChannel(chat.id);
     call.localStream = await acquireCallMedia(kind, "user");
@@ -3010,6 +3121,7 @@ async function handleCallSignal(chatId, signal) {
     if (!chat || chat.type !== "private") return;
     activeCall = { id: signal.callId, chatId, remoteId: signal.from, kind: signal.kind === "video" ? "video" : "audio", role: "callee", offer: signal.description, localStream: null, remoteStream: null, peer: null, pendingCandidates: [], facingMode: "user" };
     showCallUI("Входящий " + (activeCall.kind === "video" ? "видеозвонок" : "аудиозвонок"), true);
+    activeCall.stopTone=playCallSound("incoming");
     return;
   }
   const call = activeCall;
@@ -3039,6 +3151,7 @@ async function acceptIncomingCall() {
   const call = activeCall;
   if (!call || call.role !== "callee") return;
   callUi.accept.disabled = true;
+  if(call.stopTone){call.stopTone();call.stopTone=null;}
   try {
     call.localStream = await acquireCallMedia(call.kind, "user");
     if (activeCall !== call) { call.localStream.getTracks().forEach(track => track.stop()); return; }
@@ -3062,7 +3175,12 @@ async function endCall(notify, signalType) {
   const call = activeCall;
   if (!call) { hideCallUI(); return; }
   activeCall = null;
-  clearTimeout(call.timeout);
+  clearTimeout(call.timeout);clearTimeout(call.disconnectTimer);clearInterval(call.clockTimer);
+  if(call.stopTone){call.stopTone();call.stopTone=null;}
+  if(call.speechFrame)cancelAnimationFrame(call.speechFrame);
+  if(call.speechContext)call.speechContext.close().catch(()=>{});
+  if(call.connectedAt || (signalType==="hangup" && call.role==="caller")) await logCallMessage(call);
+  playCallSound("end");
   if (notify && signalType) {
     try { await sendCallSignal(call, signalType); } catch (error) { console.warn("Could not notify call peer:", error); }
   }
@@ -3071,6 +3189,7 @@ async function endCall(notify, signalType) {
     call.peer.onicecandidate = null;
     call.peer.close();
   }
+  if(call.screenStream)call.screenStream.getTracks().forEach(track=>track.stop());
   if (call.localStream) call.localStream.getTracks().forEach(track => track.stop());
   if (call.remoteStream) call.remoteStream.getTracks().forEach(track => track.stop());
   hideCallUI();
