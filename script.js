@@ -1570,9 +1570,32 @@ async function setChatFlag(c, field, value) {
   if (field === "archived") toast(value ? "Чат перемещён в архив" : "Чат возвращён из архива");
   if (field === "muted") toast(value ? "Уведомления выключены" : "Уведомления включены");
 }
+async function removeChatStorageFolder(bucket,prefix){
+  const storage=sb.storage.from(bucket),files=[];
+  async function walk(folder,depth){
+    if(depth>5)throw new Error("Слишком глубокая структура файлов");
+    const {data,error}=await storage.list(folder,{limit:1000});
+    if(error)throw error;
+    for(const item of data||[]){
+      const path=folder?folder+"/"+item.name:item.name;
+      if(item.id===null||item.metadata===null)await walk(path,depth+1);
+      else files.push(path);
+    }
+  }
+  await walk(prefix,0);
+  for(let i=0;i<files.length;i+=100) {
+    const {error}=await storage.remove(files.slice(i,i+100));
+    if(error)throw error;
+  }
+}
 async function deleteChatForEveryone(c){
   const label=c.type==="channel"?"канал":"группу";
   if(!confirm("Удалить "+label+" «"+chatTitle(c)+"» полностью для всех участников? Все сообщения и реакции будут удалены без возможности восстановления."))return;
+  try{
+    await removeChatStorageFolder("chat-media",c.id);
+    await removeChatStorageFolder("avatars","chats/"+c.id);
+    await removeChatStorageFolder("avatars",c.id);
+  }catch(storageError){toast("Не удалось очистить файлы канала/группы: "+storageError.message);return;}
   const {error}=await sb.rpc("delete_chat_for_everyone",{p_chat_id:c.id});
   if(error){toast("Не удалось удалить "+label+": "+error.message);return;}
   const id=c.id;chats=chats.filter(x=>x.id!==id);if(currentId===id)closeChat();else renderAll();
