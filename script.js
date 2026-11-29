@@ -2893,7 +2893,7 @@ function initCallUI() {
   let drag=null,wasDragged=false;
   mini.addEventListener("pointerdown",e=>{if(e.target.closest(".call-mini-end")||innerWidth<769)return;const r=mini.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:r.left,top:r.top,id:e.pointerId};wasDragged=false;mini.setPointerCapture(e.pointerId);});
   mini.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>5)wasDragged=true;if(!wasDragged)return;mini.style.left=Math.max(8,Math.min(innerWidth-mini.offsetWidth-8,drag.left+dx))+"px";mini.style.top=Math.max(8,Math.min(innerHeight-mini.offsetHeight-8,drag.top+dy))+"px";mini.style.right="auto";mini.style.bottom="auto";});
-  mini.addEventListener("pointerup",()=>{drag=null;});
+  mini.addEventListener("pointerup",()=>{drag=null;setTimeout(()=>{wasDragged=false;},0);});
   mini.addEventListener("click", event => {
     if(wasDragged){wasDragged=false;event.preventDefault();return;}
     if (event.target.closest(".call-mini-end")) endCall(true, "hangup");
@@ -3015,7 +3015,7 @@ async function logCallMessage(call) {
     if(!error&&data)addMessage(data,true); else if(error)console.warn("Call history:",error.message);
   } catch(error){console.warn("Call history:",error);}
 }
-async async function stopCallScreenShare(call){
+async function stopCallScreenShare(call){
   if(!call||!call.screenStream)return;
   const camera=call.localStream&&call.localStream.getVideoTracks()[0];
   const sender=call.peer.getSenders().find(item=>item.track&&item.track.kind==="video");
@@ -3334,7 +3334,7 @@ function toggleCallOutput() {
   callUi.output.classList.toggle("is-off", muted);
   callUi.output.title = muted ? "Включить звук" : "Выключить звук";
 }
-async async function toggleCallCamera() {
+async function toggleCallCamera() {
   const call = activeCall;
   if (!call || !call.localStream) return;
   if(call.screenStream){await stopCallScreenShare(call);return;}
@@ -3361,7 +3361,7 @@ async async function toggleCallCamera() {
     callUi.camera.title = track.enabled ? "Выключить камеру" : "Включить камеру";
   }
 }
-async async function flipCallCamera() {
+async function flipCallCamera() {
   const call = activeCall;
   if (!call || !call.localStream) return;
   try {
