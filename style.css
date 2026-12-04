@@ -1835,3 +1835,16 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .schedule-date-summary{margin-top:9px;color:var(--text-muted);font-size:12px;text-transform:capitalize}
 #scheduleMessageTime{color:var(--text);font:inherit}
 @media(max-width:520px){.admin-deletion-actions{grid-template-columns:1fr}.admin-deletion-field{align-items:flex-start}.schedule-picker{padding:9px}.schedule-calendar-day{border-radius:8px}}
+
+/* Admin user drill-down and conversation viewer */
+.admin-user-chat-list{display:grid;gap:8px;max-height:48vh;overflow:auto;margin-top:12px}
+.admin-user-chat-row{display:grid;gap:5px;width:100%;padding:12px;text-align:left;border:1px solid var(--border);border-radius:12px;background:var(--bg-2);color:var(--text);cursor:pointer}
+.admin-user-chat-row small,.admin-profile-subtitle,.admin-conversation-meta,.admin-conversation-attachment,.admin-conversation-edited{color:var(--text-muted);font-size:12px}
+.admin-profile-back{margin:0 0 12px}.admin-profile-fields{margin:12px 0}.admin-profile-chats{width:100%;margin-top:12px}
+.admin-conversation-title{margin:8px 0 12px}.admin-conversation-messages{display:grid;gap:9px;max-height:55vh;overflow:auto;padding:4px}
+.admin-conversation-message{padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--bg-2);overflow-wrap:anywhere}
+.admin-conversation-meta{margin-bottom:6px}.admin-conversation-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.admin-conversation-attachment,.admin-conversation-edited{display:block;margin-top:6px}.admin-user-chat-row:hover{border-color:var(--accent)}
+.contacts-popup{box-sizing:border-box;display:flex;flex-direction:column;gap:8px}
+.contacts-popup-option{box-sizing:border-box;margin:0;min-height:46px;display:flex;align-items:center}
+.contacts-popup-head{width:100%;box-sizing:border-box}.admin-profile-card{max-height:90vh;overflow:auto}
