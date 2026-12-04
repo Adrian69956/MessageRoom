@@ -480,27 +480,20 @@ archiveList.addEventListener("click", (e) => {
   if (chat) openChat(chat.id);
 });
 
-let chatFolderFilter = (() => { try { return localStorage.getItem("chatFolderFilter") || "all"; } catch (e) { return "all"; } })();
-function chatFolderMatches(c) {
-  if (chatFolderFilter === "unread") return unreadCount(c) > 0;
-  if (chatFolderFilter === "private") return c.type === "private";
-  if (chatFolderFilter === "group") return c.type === "group";
-  if (chatFolderFilter === "channel") return c.type === "channel";
-  return true;
-}
-const chatFolders = $("chatFolders");
-if (chatFolders) chatFolders.addEventListener("click", (event) => {
-  const button = event.target.closest("[data-chat-folder]");
-  if (!button) return;
-  chatFolderFilter = button.dataset.chatFolder;
-  try { localStorage.setItem("chatFolderFilter", chatFolderFilter); } catch (e) {}
-  chatFolders.querySelectorAll("[data-chat-folder]").forEach((item) => {
-    const active = item === button;
-    item.classList.toggle("active", active);
-    item.setAttribute("aria-pressed", active ? "true" : "false");
-  });
-  renderChatList();
-});
+let chatFolderFilter="all";
+let customChatFolders=(()=>{try{const a=JSON.parse(localStorage.getItem("customChatFolders")||"[]");return Array.isArray(a)?a.slice(0,3):[];}catch(e){return[];}})();
+function chatFolderMatches(c){if(chatFolderFilter==="all")return true;const f=customChatFolders.find(x=>x.id===chatFolderFilter);return !!f&&f.chatIds.includes(c.id);}
+function renderCustomFolderTabs(){const host=$("customFolderTabs");if(!host)return;host.innerHTML="";customChatFolders.forEach(f=>{const b=el("button","chat-folder"+(chatFolderFilter===f.id?" active":""),f.name);b.type="button";b.dataset.chatFolder=f.id;host.append(b);});$("customFolderAdd").hidden=customChatFolders.length>=3;}
+function saveCustomFolders(){try{localStorage.setItem("customChatFolders",JSON.stringify(customChatFolders));}catch(e){}}
+const chatFolders=$("chatFolders");renderCustomFolderTabs();
+if(chatFolders)chatFolders.addEventListener("click",e=>{const b=e.target.closest("[data-chat-folder]");if(!b)return;chatFolderFilter=b.dataset.chatFolder;chatFolders.querySelectorAll("[data-chat-folder]").forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-pressed",x===b?"true":"false");});renderCustomFolderTabs();renderChatList();});
+
+function renderFolderChoices(){const q=$("customFolderSearch").value.trim().toLowerCase(),host=$("customFolderChats");host.innerHTML="";chats.filter(c=>!c.archived&&visibleInList(c)&&(!q||chatTitle(c).toLowerCase().includes(q))).forEach(c=>{const l=el("label","custom-folder-choice"),i=el("input");i.type="checkbox";i.value=c.id;l.append(i,el("span","",chatTitle(c)));host.append(l);});if(!host.children.length)host.append(el("div","list-note","Чаты не найдены"));}
+$("customFolderAdd").addEventListener("click",()=>{if(customChatFolders.length>=3){toast("Можно создать не больше трёх папок");return;}$("customFolderName").value="";$("customFolderSearch").value="";renderFolderChoices();$("customFolderModal").hidden=false;$("customFolderName").focus();});
+$("customFolderSearch").addEventListener("input",renderFolderChoices);
+$("customFolderClose").addEventListener("click",()=>$("customFolderModal").hidden=true);
+$("customFolderModal").addEventListener("click",e=>{if(e.target===$("customFolderModal"))$("customFolderModal").hidden=true;});
+$("customFolderSave").addEventListener("click",()=>{const name=$("customFolderName").value.trim(),ids=[...$("customFolderChats").querySelectorAll("input:checked")].map(x=>x.value);if(!name){toast("Введите название папки");return;}if(!ids.length){toast("Выберите хотя бы один чат");return;}const id="folder_"+(crypto.randomUUID?crypto.randomUUID():Date.now());customChatFolders.push({id,name,chatIds:ids});saveCustomFolders();chatFolderFilter=id;renderCustomFolderTabs();$("customFolderModal").hidden=true;renderChatList();});
 function renderChatList() {
   if (!me) return;
   const q = search.value.trim().toLowerCase().replace(/^@/, "");
@@ -533,7 +526,7 @@ function renderChatList() {
     const main = chats.filter((c) => !c.archived && visibleInList(c) && chatFolderMatches(c));
     main.sort((a,b)=>lastTime(b)-lastTime(a));
     main.forEach((c) => chatList.append(chatItem(c)));
-    if (!main.length) chatList.append(el("div", "list-note", chatFolderFilter === "unread" ? "Нет непрочитанных чатов." : chatFolderFilter === "all" ? "Чатов пока нет. Найдите человека по имени или @юзернейму в поиске." : "В этой папке пока нет чатов."));
+    if (!main.length) chatList.append(el("div", "list-note", chatFolderFilter === "all" ? "Чатов пока нет. Найдите человека по имени или @юзернейму в поиске." : "В этой папке пока нет чатов."));
   }
   archiveList.innerHTML = "";
   const arch = chats.filter((c) => c.archived && visibleInList(c));
@@ -742,6 +735,8 @@ async function loadOlder(c) {
 toBottom.addEventListener("click", () => { messagesBox.scrollTo({ top: messagesBox.scrollHeight, behavior: "smooth" }); });
 
 function openChat(id) {
+  const target = chats.find(chat => chat.id === id);
+  if (!target) { toast("Чат не найден. Обновляем список…"); scheduleReload(); return; }
   if (recording) stopRecording(false);
   if (app.classList.contains("feed-mode")) {
     app.classList.remove("feed-mode");
@@ -750,8 +745,8 @@ function openChat(id) {
     document.querySelector('.rail-btn[data-rail="scrChats"]').classList.add("active");
   }
   if (currentId !== id) { cancelCompose(); input.value = ""; if(richInput) richInput.innerHTML=""; autoGrow(); }
-  currentId = id;
-  const c = currentChat();
+  currentId = target.id;
+  const c = target;
   unreadFrom = c && unreadCount(c) ? c.lastRead : 0;
   app.classList.add("in-chat");
   closeMenus();
@@ -2139,7 +2134,8 @@ function stopApp() {
 
 // ===================== Левая колонка: экраны и меню =====================
 function showScreen(id) {
-  document.querySelectorAll("#left .screen").forEach((s) => s.classList.toggle("active", s.id === id));
+  document.querySelectorAll("#left > .screen").forEach((s) => s.classList.toggle("active", s.id === id));
+  document.querySelectorAll("#left .screen").forEach(s => { if (s.parentElement !== $("left")) s.classList.remove("active"); });
   const railId = id === "scrChats" || id === "scrContacts" || id === "scrArchive" ? id : "scrSettings";
   document.querySelectorAll(".rail-btn[data-rail]").forEach((b) => b.classList.toggle("active", b.dataset.rail === railId));
   if (id === "scrContacts") renderContacts(contactRows);
