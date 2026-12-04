@@ -423,6 +423,11 @@ async function handleSession(user) {
 async function handleSignedOut() {
   activeUserId = null;
   pendingUser = null;
+  pendingPhoneUser = null;
+  pendingPhoneProfile = null;
+  phoneGateBusy = false;
+  clearTimeout(phonePollTimer);
+  if (phoneGateNode) phoneGateNode.style.display = "none";
   stopApp();
   const st = await loadStatus();
   if (blockedReason(st, false) && !adminLoginOpen) {
