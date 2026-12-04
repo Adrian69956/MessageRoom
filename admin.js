@@ -63,6 +63,8 @@ function userRow(u) {
       + (u.last_sign_in_at ? " · вход: " + new Date(u.last_sign_in_at).toLocaleDateString("ru-RU") : ""))
   );
   row.append(info);
+  info.style.cursor = "pointer"; info.title = "Открыть подробную информацию";
+  info.addEventListener("click", () => openAdminUserProfile(u.id));
   if (u.id !== me.id) {
     const deleteBtn = el("button", "admin-ban danger", "Удалить аккаунт");
     deleteBtn.addEventListener("click", async () => {
@@ -258,23 +260,62 @@ async function openAdminUserProfile(userId){
   let modal=document.getElementById("adminProfileModal");
   if(!modal){
     modal=document.createElement("div");modal.id="adminProfileModal";modal.className="overlay admin-profile-overlay";
-    modal.innerHTML='<section class="settings admin-profile-card"><div class="settings-head"><h2>Профиль пользователя</h2><button type="button" class="icon-btn" id="adminProfileClose" aria-label="Закрыть">×</button></div><div id="adminProfileContent"></div></section>';
+    modal.innerHTML='<section class="settings admin-profile-card"><div class="settings-head"><h2 id="adminProfileHeading">Профиль пользователя</h2><button type="button" class="icon-btn" id="adminProfileClose" aria-label="Закрыть">×</button></div><div id="adminProfileContent"></div></section>';
     document.body.append(modal);
     modal.addEventListener("click",event=>{if(event.target===modal)modal.classList.remove("open");});
     modal.querySelector("#adminProfileClose").addEventListener("click",()=>modal.classList.remove("open"));
   }
-  const content=modal.querySelector("#adminProfileContent");content.textContent="Загружаем профиль…";modal.classList.add("open");
-  const {data,error}=await sb.from("profiles").select("id,display_name,username,avatar_url,bio,status,created_at").eq("id",userId).maybeSingle();
-  if(error||!data){content.textContent="Не удалось загрузить профиль пользователя.";return;}
-  content.innerHTML="";
-  const avatar=el("div","admin-profile-avatar",data.display_name?.slice(0,1)||"M");
-  if(data.avatar_url){const image=document.createElement("img");image.src=data.avatar_url;image.alt="";avatar.textContent="";avatar.append(image);}
-  const name=el("h3","",data.display_name||"Пользователь");
-  const handle=el("p","admin-profile-handle",data.username?"@"+data.username:"");
-  const bio=el("p","admin-profile-bio",data.bio||"Нет информации о себе");
-  content.append(avatar,name,handle);
-  if(data.status)content.append(el("p","admin-profile-status",data.status));
-  content.append(bio,el("small","admin-profile-created","В MessageRoom с "+new Date(data.created_at).toLocaleDateString("ru-RU")));
+  const content=modal.querySelector("#adminProfileContent"),heading=modal.querySelector("#adminProfileHeading");
+  heading.textContent="Профиль пользователя";content.textContent="Загружаем подробную информацию…";modal.classList.add("open");
+  const {data,error}=await sb.rpc("admin_user_detail",{p_user_id:userId});
+  if(error||!data?.length){content.textContent="Не удалось загрузить профиль: "+(error?.message||"пользователь не найден");return;}
+  const user=data[0];content.innerHTML="";
+  content.append(el("div","admin-profile-avatar",user.display_name?.slice(0,1)||"M"),el("h3","",user.display_name||"Пользователь"),el("p","admin-profile-handle",user.username?"@"+user.username:"Ник не указан"));
+  const fields=el("div","admin-profile-fields");
+  const addField=(label,value)=>{const line=el("div","admin-deletion-field");line.append(el("span","",label),el("strong","",value||"Не указано"));fields.append(line);};
+  addField("Почта",user.email);addField("Номер телефона",user.phone);
+  addField("Последний заход",user.last_sign_in_at?new Date(user.last_sign_in_at).toLocaleString("ru-RU"):"Нет данных");
+  addField("Регистрация",user.created_at?new Date(user.created_at).toLocaleString("ru-RU"):"Не указано");
+  addField("Статус",user.banned?"Заблокирован":"Активен");addField("О себе",user.bio);
+  if(user.status)addField("Статус профиля",user.status);
+  content.append(fields);
+  const chatsButton=el("button","save-btn admin-profile-chats","Чаты пользователя");chatsButton.type="button";
+  chatsButton.addEventListener("click",()=>loadAdminUserChats(userId,user.display_name||user.username||"Пользователь",content,heading));content.append(chatsButton);
+}
+async function loadAdminUserChats(userId,userLabel,content,heading){
+  heading.textContent="Чаты пользователя";content.innerHTML="";
+  const back=el("button","create-cancel admin-profile-back","← Назад к профилю");back.type="button";back.addEventListener("click",()=>openAdminUserProfile(userId));
+  content.append(back,el("p","admin-profile-subtitle","Переписки: "+userLabel));
+  const list=el("div","admin-user-chat-list","Загружаем список чатов…");content.append(list);
+  const {data,error}=await sb.rpc("admin_user_chats",{p_user_id:userId});
+  if(error){list.textContent="Не удалось загрузить чаты: "+error.message;return;}
+  list.innerHTML="";if(!data?.length){list.textContent="У пользователя пока нет чатов.";return;}
+  data.forEach(chat=>{
+    const people=(chat.participants||[]).map(p=>p.display_name||(p.username?"@"+p.username:"Пользователь"));
+    const title=chat.chat_type==="private"?(people[0]||"Личный чат"):(chat.title||(chat.chat_type==="channel"?"Канал":"Группа"));
+    const row=el("button","admin-user-chat-row");row.type="button";
+    row.append(el("strong","",title),el("small","",chat.chat_type==="private"?"Личный чат":(chat.chat_type==="channel"?"Канал":"Группа")+" · "+(people.join(", ")||"Без участников")),el("small","",chat.last_message_at?"Последнее сообщение: "+new Date(chat.last_message_at).toLocaleString("ru-RU"):"Сообщений пока нет"));
+    row.addEventListener("click",()=>loadAdminChatMessages(chat,userId,userLabel,content,heading));list.append(row);
+  });
+}
+async function loadAdminChatMessages(chat,userId,userLabel,content,heading){
+  const people=(chat.participants||[]).map(p=>p.display_name||p.username||"Пользователь");
+  heading.textContent="Переписка";content.innerHTML="";
+  const back=el("button","create-cancel admin-profile-back","← К списку чатов");back.type="button";back.addEventListener("click",()=>loadAdminUserChats(userId,userLabel,content,heading));
+  const title=chat.chat_type==="private"?(people[0]||"Личный чат"):(chat.title||"Группа");
+  content.append(back,el("h3","admin-conversation-title",title));
+  const list=el("div","admin-conversation-messages","Загружаем сообщения…");content.append(list);
+  const {data,error}=await sb.rpc("admin_chat_messages",{p_chat_id:chat.chat_id,p_limit:1000});
+  if(error){list.textContent="Не удалось загрузить переписку: "+error.message;return;}
+  list.innerHTML="";if(!data?.length){list.textContent="В этой переписке пока нет сообщений.";return;}
+  data.forEach(message=>{
+    const item=el("article","admin-conversation-message");
+    item.append(el("div","admin-conversation-meta",(message.sender_name||"Пользователь")+(message.sender_username?" · @"+message.sender_username:"")+" · "+new Date(message.created_at).toLocaleString("ru-RU")));
+    if(message.message_text)item.append(el("div","admin-conversation-text",message.message_text));
+    if(message.media_path||message.voice_path)item.append(el("small","admin-conversation-attachment",message.voice_path?"Голосовое сообщение":"Вложение"+(message.media_type?" · "+message.media_type:"")));
+    if(message.edited_at)item.append(el("small","admin-conversation-edited","Изменено"));list.append(item);
+  });
+  list.scrollTop=list.scrollHeight;
 }
 
 
