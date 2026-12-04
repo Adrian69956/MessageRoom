@@ -97,7 +97,7 @@
     $s("storyMediaFields").hidden=false;
     $s("storyTextFields").hidden=true;
     $s("storyMediaFile").value="";editedMediaFile=null;editedOverlayFile=null;
-    $s("storyFileName").textContent="Файл не выбран";
+    $s("storyFileName").textContent="Файл не выбран";$s("storySelectedPreview").hidden=true;$s("storySelectedPreviewImage").removeAttribute("src");
     $s("storyVideoTrim").hidden=true;
     $s("storyTrimPreview").removeAttribute("src");
     if(trimObjectUrl){URL.revokeObjectURL(trimObjectUrl);trimObjectUrl=null;}
@@ -227,7 +227,7 @@
       if(state.tool==="text")openCanvasTextEditor(canvas,ctx,state,snapshot);
     });
     modal.querySelectorAll("[data-color]").forEach(button=>button.onclick=()=>{state.color=button.dataset.color;});
-    modal.querySelector("[data-photo-save]").onclick=()=>canvas.toBlob(async blob=>{if(blob){const edited=new File([blob],"story-edited.jpg",{type:"image/jpeg"});if(onSave){try{await onSave(edited);modal.classList.remove("open");}catch(error){if(typeof toast==="function")toast(error.message||"Не удалось сохранить изменения");}}else{editedMediaFile=edited;$s("storyFileName").textContent=editedMediaFile.name+" · изменено";modal.classList.remove("open");}}},"image/jpeg",.92);
+    modal.querySelector("[data-photo-save]").onclick=()=>canvas.toBlob(async blob=>{if(blob){const edited=new File([blob],"story-edited.jpg",{type:"image/jpeg"});if(onSave){try{await onSave(edited);modal.classList.remove("open");}catch(error){if(typeof toast==="function")toast(error.message||"Не удалось сохранить изменения");}}else{editedMediaFile=edited;$s("storyFileName").textContent=editedMediaFile.name+" · изменено";const preview=$s("storySelectedPreviewImage");if(preview){if(preview.dataset.objectUrl)URL.revokeObjectURL(preview.dataset.objectUrl);preview.dataset.objectUrl=URL.createObjectURL(edited);preview.src=preview.dataset.objectUrl;$s("storySelectedPreview").hidden=false;}modal.classList.remove("open");}}},"image/jpeg",.92);
     image.onload=()=>{
       const scale=Math.min(1,1800/Math.max(image.naturalWidth,image.naturalHeight));
       canvas.width=Math.round(image.naturalWidth*scale);canvas.height=Math.round(image.naturalHeight*scale);
@@ -245,6 +245,7 @@
     const f=$s("storyMediaFile").files[0];editedMediaFile=null;
     if(f&&f.type.startsWith("image/"))openStoryPhotoEditor(f);
     $s("storyFileName").textContent=f?f.name:"Файл не выбран";
+    const mini=$s("storySelectedPreviewImage");if(mini){if(mini.dataset.objectUrl)URL.revokeObjectURL(mini.dataset.objectUrl);if(f&&f.type.startsWith("image/")){mini.dataset.objectUrl=URL.createObjectURL(f);mini.src=mini.dataset.objectUrl;$s("storySelectedPreview").hidden=false;}else{$s("storySelectedPreview").hidden=true;mini.removeAttribute("src");}}
     const panel=$s("storyVideoTrim"), preview=$s("storyTrimPreview");
     if(trimObjectUrl){URL.revokeObjectURL(trimObjectUrl);trimObjectUrl=null;}
     panel.hidden=!(f&&f.type.startsWith("video/"));
