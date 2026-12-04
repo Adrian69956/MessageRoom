@@ -170,12 +170,46 @@ function ensurePhoneGate() {
   phone.type = "tel";
   phone.inputMode = "tel";
   phone.autocomplete = "tel";
-  phone.placeholder = "+7 999 123-45-67";
+  phone.placeholder = "+7 (999) 999-99-99";
+  phone.value = "+7";
   phone.maxLength = 18;
+  const formatRussianPhone = (value) => {
+    let digits = String(value || "").replace(/\\D/g, "");
+    if (digits.startsWith("7") || digits.startsWith("8")) digits = digits.slice(1);
+    digits = digits.slice(0, 10);
+    let formatted = "+7";
+    if (digits.length) formatted += " (" + digits.slice(0, 3);
+    if (digits.length >= 3) formatted += ")";
+    if (digits.length > 3) formatted += " " + digits.slice(3, 6);
+    if (digits.length > 6) formatted += "-" + digits.slice(6, 8);
+    if (digits.length > 8) formatted += "-" + digits.slice(8, 10);
+    return { formatted, digits, valid: digits.length === 10 };
+  };
   const start = document.createElement("button");
   start.className = "auth-submit";
   start.type = "button";
+  start.disabled = true;
   start.textContent = "Получить номер для звонка";
+  const syncPhoneInput = () => {
+    const cursor = phone.selectionStart || 0;
+    const digitsBeforeCursor = phone.value.slice(0, cursor).replace(/\\D/g, "").replace(/^7/, "").replace(/^8/, "").length;
+    const parsed = formatRussianPhone(phone.value);
+    phone.value = parsed.formatted;
+    start.disabled = !parsed.valid || phoneGateBusy;
+    let pos = 2, seen = 0;
+    while (pos < phone.value.length && seen < digitsBeforeCursor) {
+      if (/\\d/.test(phone.value[pos])) seen++;
+      pos++;
+    }
+    try { phone.setSelectionRange(pos, pos); } catch (_) {}
+    error.textContent = "";
+  };
+  phone.addEventListener("focus", () => { if (!phone.value) phone.value = "+7"; });
+  phone.addEventListener("input", syncPhoneInput);
+  phone.addEventListener("keydown", (event) => {
+    if ((event.key === "Backspace" || event.key === "Delete") &&
+        phone.selectionStart <= 2 && phone.selectionEnd <= 2) event.preventDefault();
+  });
   const result = document.createElement("div");
   result.id = "phoneGateResult";
   result.style.cssText = "font-size:14px;line-height:1.5;margin:12px 0;overflow-wrap:anywhere";
@@ -188,17 +222,13 @@ function ensurePhoneGate() {
   back.addEventListener("click", () => sb.auth.signOut());
   start.addEventListener("click", async () => {
     if (phoneGateBusy) return;
-    const raw = phone.value.trim();
-    const digits = raw.replace(/[^0-9]/g, "");
-    const normalized = digits.startsWith("8") && digits.length === 11
-      ? "+7" + digits.slice(1)
-      : digits.startsWith("7") && digits.length === 11
-      ? "+" + digits
-      : digits.length === 10 ? "+7" + digits : "";
-    if (!/^\+7\d{10}$/.test(normalized)) {
-      error.textContent = "Введите российский номер: +7 и 10 цифр.";
+    const parsedPhone = formatRussianPhone(phone.value);
+    if (!parsedPhone.valid) {
+      error.textContent = "Введите все 10 цифр номера после +7.";
+      phone.focus();
       return;
     }
+    const normalized = "+7" + parsedPhone.digits;
     phoneGateBusy = true;
     start.disabled = true;
     error.textContent = "";
