@@ -2167,7 +2167,8 @@ openChat=function(id){if(currentId&&currentId!==id)mrSaveDraft();mrOriginalOpenC
 const mrOriginalCloseChat=closeChat;
 closeChat=function(){mrSaveDraft();mrOriginalCloseChat();};
 const mrOriginalSendMessage=sendMessage;
-sendMessage=async function(){const before=input.value;await mrOriginalSendMessage();if(!input.value.trim()&&currentId){const d=mrDrafts();delete d[me.id+":"+currentId];mrWriteStore(MR_DRAFT_KEY,d);}};
+sendMessage=async function(){await mrOriginalSendMessage();if(!input.value.trim()&&currentId&&me){const d=mrDrafts();delete d[me.id+":"+currentId];mrWriteStore(MR_DRAFT_KEY,d);}};
+$("sendBtn").addEventListener("click",()=>{if(!input.value.trim()&&currentId&&me){const d=mrDrafts();delete d[me.id+":"+currentId];mrWriteStore(MR_DRAFT_KEY,d);}});
 const mrSearchOpen=$("messageSearchOpen");
 if(mrSearchOpen)mrSearchOpen.addEventListener("click",()=>{ $("messageSearchQuery").value="";$("messageSearchResults").innerHTML="";mrOpenModal("messageSearchModal");$("messageSearchQuery").focus();});
 async function mrRunMessageSearch(){
