@@ -174,7 +174,7 @@ function ensurePhoneGate() {
   phone.value = "+7";
   phone.maxLength = 18;
   const formatRussianPhone = (value) => {
-    let digits = String(value || "").replace(/\\D/g, "");
+    let digits = String(value || "").replace(/\D/g, "");
     if (digits.startsWith("7") || digits.startsWith("8")) digits = digits.slice(1);
     digits = digits.slice(0, 10);
     let formatted = "+7";
@@ -192,13 +192,13 @@ function ensurePhoneGate() {
   start.textContent = "Получить номер для звонка";
   const syncPhoneInput = () => {
     const cursor = phone.selectionStart || 0;
-    const digitsBeforeCursor = phone.value.slice(0, cursor).replace(/\\D/g, "").replace(/^7/, "").replace(/^8/, "").length;
+    const digitsBeforeCursor = phone.value.slice(0, cursor).replace(/\D/g, "").replace(/^7/, "").replace(/^8/, "").length;
     const parsed = formatRussianPhone(phone.value);
     phone.value = parsed.formatted;
     start.disabled = !parsed.valid || phoneGateBusy;
     let pos = 2, seen = 0;
     while (pos < phone.value.length && seen < digitsBeforeCursor) {
-      if (/\\d/.test(phone.value[pos])) seen++;
+      if (/\d/.test(phone.value[pos])) seen++;
       pos++;
     }
     try { phone.setSelectionRange(pos, pos); } catch (_) {}
