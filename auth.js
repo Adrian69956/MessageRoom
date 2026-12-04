@@ -146,6 +146,166 @@ async function doRecovery() {
   else setAuthMode("login");
 }
 
+// ---------- Подтверждение телефона через FlashCall ----------
+let pendingPhoneUser = null;
+let pendingPhoneProfile = null;
+let phoneGateNode = null;
+let phonePollTimer = null;
+let phoneGateBusy = false;
+
+function ensurePhoneGate() {
+  if (phoneGateNode) return phoneGateNode;
+  const box = authScreen.querySelector(".auth-box");
+  phoneGateNode = document.createElement("div");
+  phoneGateNode.id = "phoneGate";
+  phoneGateNode.style.display = "none";
+  phoneGateNode.style.width = "100%";
+  phoneGateNode.style.marginTop = "12px";
+
+  const intro = document.createElement("p");
+  intro.textContent = "Подтвердите российский номер. Мы сохраним его приватно — другим пользователям он не виден.";
+  intro.style.cssText = "font-size:13px;line-height:1.45;color:var(--muted,#888);margin:8px 0 14px";
+  const phone = document.createElement("input");
+  phone.id = "phoneGateInput";
+  phone.type = "tel";
+  phone.inputMode = "tel";
+  phone.autocomplete = "tel";
+  phone.placeholder = "+7 999 123-45-67";
+  phone.maxLength = 18;
+  const start = document.createElement("button");
+  start.className = "auth-submit";
+  start.type = "button";
+  start.textContent = "Получить номер для звонка";
+  const result = document.createElement("div");
+  result.id = "phoneGateResult";
+  result.style.cssText = "font-size:14px;line-height:1.5;margin:12px 0;overflow-wrap:anywhere";
+  const error = document.createElement("div");
+  error.id = "phoneGateError";
+  error.className = "auth-error";
+  const back = document.createElement("div");
+  back.className = "auth-switch";
+  back.textContent = "Выйти из аккаунта";
+  back.addEventListener("click", () => sb.auth.signOut());
+  start.addEventListener("click", async () => {
+    if (phoneGateBusy) return;
+    const raw = phone.value.trim();
+    const digits = raw.replace(/[^0-9]/g, "");
+    const normalized = digits.startsWith("8") && digits.length === 11
+      ? "+7" + digits.slice(1)
+      : digits.startsWith("7") && digits.length === 11
+      ? "+" + digits
+      : digits.length === 10 ? "+7" + digits : "";
+    if (!/^\+7\d{10}$/.test(normalized)) {
+      error.textContent = "Введите российский номер: +7 и 10 цифр.";
+      return;
+    }
+    phoneGateBusy = true;
+    start.disabled = true;
+    error.textContent = "";
+    result.textContent = "Создаём проверку…";
+    try {
+      const { data, error: invokeError } = await sb.functions.invoke("phone-verification", {
+        body: { action: "start", phone: normalized }
+      });
+      if (invokeError || data?.error) throw new Error(data?.error || invokeError.message);
+      if (data?.verified) {
+        await finishPhoneGate();
+        return;
+      }
+      if (!data?.id || !data?.callTo || !Number.isFinite(data?.expiresIn)) {
+        throw new Error("Сервис вернул неполный ответ. Попробуйте ещё раз.");
+      }
+      const deadline = Date.now() + data.expiresIn * 1000;
+      result.innerHTML = "";
+      const label = document.createElement("div");
+      label.textContent = "Позвоните с подтверждаемого номера на:";
+      const link = document.createElement("a");
+      link.href = "tel:" + data.callTo;
+      link.textContent = data.callTo;
+      link.style.cssText = "display:block;font-size:22px;font-weight:700;margin:8px 0";
+      const note = document.createElement("div");
+      note.textContent = "Отвечать на звонок не нужно. Проверка действует ограниченное время.";
+      const timer = document.createElement("div");
+      timer.style.cssText = "margin-top:8px;color:var(--muted,#888)";
+      result.append(label, link, note, timer);
+      phone.style.display = "none";
+      start.style.display = "none";
+      const poll = async () => {
+        const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+        timer.textContent = "Ожидаем звонок: " + left + " сек.";
+        try {
+          const { data: statusData, error: statusError } = await sb.functions.invoke("phone-verification", {
+            body: { action: "status", id: data.id }
+          });
+          if (statusError || statusData?.error) throw new Error(statusData?.error || statusError.message);
+          if (statusData.status === "CONFIRMED") {
+            timer.textContent = "Номер подтверждён!";
+            await finishPhoneGate();
+            return;
+          }
+          if (statusData.status === "EXPIRED" || Date.now() >= deadline) {
+            timer.textContent = "Время вышло. Запустите проверку ещё раз.";
+            phone.style.display = "block";
+            start.style.display = "block";
+            start.disabled = false;
+            phoneGateBusy = false;
+            return;
+          }
+          phonePollTimer = setTimeout(poll, 2000);
+        } catch (err) {
+          error.textContent = err.message || "Не удалось проверить звонок.";
+          phone.style.display = "block";
+          start.style.display = "block";
+          start.disabled = false;
+          phoneGateBusy = false;
+        }
+      };
+      await poll();
+    } catch (err) {
+      error.textContent = err.message || "Не удалось начать проверку. Попробуйте ещё раз.";
+      result.textContent = "";
+      start.disabled = false;
+      phoneGateBusy = false;
+    }
+  });
+
+  phoneGateNode.append(intro, phone, start, result, error, back);
+  authTitle.insertAdjacentElement("afterend", phoneGateNode);
+  return phoneGateNode;
+}
+
+function showPhoneGate(user, profile) {
+  pendingPhoneUser = user;
+  pendingPhoneProfile = profile;
+  clearTimeout(phonePollTimer);
+  ensurePhoneGate();
+  [authUsernameWrap, authHandleWrap, authEmail, authPassword, authPasswordConfirm,
+    authRecoveryCodeWrap, authForgot, authError, authSubmit, authSwitch].filter(Boolean)
+    .forEach(el => el.style.display = "none");
+  authTitle.textContent = "Подтвердите номер телефона";
+  phoneGateNode.style.display = "block";
+  authScreen.style.display = "flex";
+}
+
+async function finishPhoneGate() {
+  clearTimeout(phonePollTimer);
+  phoneGateBusy = false;
+  const user = pendingPhoneUser;
+  const profile = pendingPhoneProfile;
+  pendingPhoneUser = null;
+  pendingPhoneProfile = null;
+  phoneGateNode.style.display = "none";
+  setAuthMode("login");
+  if (user && profile && !profile.username) {
+    pendingUser = user;
+    pendingProfile = profile;
+    showAuth();
+    setAuthMode("setup");
+  } else if (user) {
+    enterApp(user, profile);
+  }
+}
+
 // ---------- Вход в приложение и выход ----------
 // ---------- Состояние сайта: техперерыв и блокировка ----------
 const statusScreen = document.getElementById("statusScreen");
@@ -241,6 +401,15 @@ async function handleSession(user) {
     return;
   }
   hideStatusScreen();
+  const { data: phoneState, error: phoneStateError } = await sb.functions.invoke("phone-verification", {
+    body: { action: "state" }
+  });
+  if (phoneStateError || !phoneState?.verified) {
+    showPhoneGate(user, prof);
+    const gateError = document.getElementById("phoneGateError");
+    if (phoneStateError && gateError) gateError.textContent = "Не удалось проверить статус номера. Попробуйте обновить страницу.";
+    return;
+  }
   if (!prof.username) {            // юзернейм обязателен
     pendingUser = user;
     pendingProfile = prof;
