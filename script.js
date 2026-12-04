@@ -2289,11 +2289,45 @@ async function mrRunMessageSearch(){
  }catch(e){box.textContent="Ошибка поиска: "+(e.message||"попробуйте ещё раз");}
 }
 $("messageSearchQuery").addEventListener("input",()=>{clearTimeout(mrSearchTimer);mrSearchTimer=setTimeout(mrRunMessageSearch,300);});
+let mrScheduleSelected=new Date(),mrScheduleMonth=new Date();
+function mrLocalDateTime(date,time){
+ const [hh,mm]=String(time||"12:00").split(":").map(Number);
+ const local=new Date(date.getFullYear(),date.getMonth(),date.getDate(),hh||0,mm||0,0,0);
+ const pad=n=>String(n).padStart(2,"0");
+ return local.getFullYear()+"-"+pad(local.getMonth()+1)+"-"+pad(local.getDate())+"T"+pad(local.getHours())+":"+pad(local.getMinutes());
+}
+function mrUpdateScheduleValue(){
+ $("scheduleMessageAt").value=mrLocalDateTime(mrScheduleSelected,$("scheduleMessageTime").value);
+ $("scheduleDateSummary").textContent=mrScheduleSelected.toLocaleDateString("ru-RU",{weekday:"long",day:"numeric",month:"long",year:"numeric"})+" · "+$("scheduleMessageTime").value;
+}
+function mrRenderScheduleCalendar(){
+ const grid=$("scheduleCalendarGrid"),label=$("scheduleMonthLabel");if(!grid||!label)return;
+ const year=mrScheduleMonth.getFullYear(),month=mrScheduleMonth.getMonth();
+ label.textContent=mrScheduleMonth.toLocaleDateString("ru-RU",{month:"long",year:"numeric"});grid.innerHTML="";
+ const offset=(new Date(year,month,1).getDay()+6)%7,days=new Date(year,month+1,0).getDate(),today=new Date();today.setHours(0,0,0,0);
+ for(let i=0;i<offset;i++)grid.append(el("span","schedule-calendar-empty",""));
+ for(let day=1;day<=days;day++){
+  const date=new Date(year,month,day),button=el("button","schedule-calendar-day",String(day));button.type="button";
+  button.classList.toggle("selected",date.toDateString()===mrScheduleSelected.toDateString());
+  button.classList.toggle("today",date.toDateString()===today.toDateString());button.disabled=date<today;
+  button.addEventListener("click",()=>{mrScheduleSelected=date;mrScheduleMonth=new Date(year,month,1);mrRenderScheduleCalendar();mrUpdateScheduleValue();});
+  grid.append(button);
+ }
+}
+$("schedulePrevMonth").addEventListener("click",()=>{
+ const today=new Date(),previous=new Date(mrScheduleMonth.getFullYear(),mrScheduleMonth.getMonth()-1,1);
+ if(previous.getFullYear()<today.getFullYear()||(previous.getFullYear()===today.getFullYear()&&previous.getMonth()<today.getMonth()))return;
+ mrScheduleMonth=previous;mrRenderScheduleCalendar();
+});
+$("scheduleNextMonth").addEventListener("click",()=>{mrScheduleMonth=new Date(mrScheduleMonth.getFullYear(),mrScheduleMonth.getMonth()+1,1);mrRenderScheduleCalendar();});
+$("scheduleMessageTime").addEventListener("change",mrUpdateScheduleValue);
 function mrOpenScheduleMenu(){
  const c=currentChat();if(!c||!canWrite(c)){toast("Сначала откройте чат, где можно отправлять сообщения");return;}
  if(!input.value.trim()){toast("Сначала напишите сообщение");(richInput||input).focus();return;}
- const at=new Date(Date.now()+5*60000);at.setSeconds(0,0);
- $("scheduleMessageAt").value=new Date(at.getTime()-at.getTimezoneOffset()*60000).toISOString().slice(0,16);
+ mrScheduleSelected=new Date(Date.now()+5*60000);mrScheduleSelected.setSeconds(0,0);
+ mrScheduleMonth=new Date(mrScheduleSelected.getFullYear(),mrScheduleSelected.getMonth(),1);
+ $("scheduleMessageTime").value=String(mrScheduleSelected.getHours()).padStart(2,"0")+":"+String(mrScheduleSelected.getMinutes()).padStart(2,"0");
+ mrRenderScheduleCalendar();mrUpdateScheduleValue();
  $("scheduleMessagePreview").textContent=input.value.trim().slice(0,500);
  mrOpenModal("scheduleMessageModal");
 }
@@ -2315,6 +2349,46 @@ $("scheduleMessageConfirm").addEventListener("click",()=>{
  if(!c||!textValue||!Number.isFinite(when.getTime())||when.getTime()<Date.now()+30000){toast("Выберите время хотя бы через 30 секунд");return;}
  const rows=mrScheduled();rows.push({id:crypto.randomUUID(),user_id:me.id,chat_id:c.id,text:textValue,send_at:when.toISOString()});mrSaveScheduled(rows);
  input.value="";if(richInput)richInput.innerHTML="";autoGrow();mrSaveDraft();mrCloseModal("scheduleMessageModal");toast("Сообщение запланировано");mrProcessScheduled();
+});
+let accountPhonePollTimer=null;
+mrBindPhoneMask($("setPhone"));
+$("savePhone").addEventListener("click",async()=>{
+ const parsed=mrNormalizePhone($("setPhone").value);
+ if(!parsed.valid){note("phoneMsg","Введите все 10 цифр номера после +7.",true);return;}
+ const button=$("savePhone");button.disabled=true;clearTimeout(accountPhonePollTimer);
+ try{
+  const {data,error}=await sb.functions.invoke("phone-verification",{body:{action:"start",phone:parsed.normalized}});
+  if(error||data?.error)throw new Error(data?.error||error?.message||"Не удалось начать проверку");
+  if(data?.verified){
+   const state=await sb.functions.invoke("phone-verification",{body:{action:"state"}});
+   $("setCurrentPhone").textContent=state.data?.phone||parsed.normalized;
+   $("setPhone").value=mrNormalizePhone(state.data?.phone||parsed.normalized).formatted;
+   note("phoneMsg","Этот номер уже подтверждён.",false);return;
+  }
+  note("phoneMsg","Позвоните на номер "+data.callTo+". Подтверждаем номер…",false);
+  const deadline=Date.now()+Math.max(30,Number(data.expiresIn)||120)*1000;
+  const poll=async()=>{
+   try{
+    const status=await sb.functions.invoke("phone-verification",{body:{action:"status",id:data.id}});
+    if(status.error||status.data?.error)throw new Error(status.data?.error||status.error.message);
+    if(status.data?.status==="CONFIRMED"){
+     const state=await sb.functions.invoke("phone-verification",{body:{action:"state"}});
+     $("setCurrentPhone").textContent=state.data?.phone||parsed.normalized;
+     $("setPhone").value=mrNormalizePhone(state.data?.phone||parsed.normalized).formatted;
+     note("phoneMsg","Номер телефона успешно подтверждён и сохранён.",false);button.disabled=false;return;
+    }
+    if(status.data?.status==="EXPIRED"||Date.now()>=deadline){note("phoneMsg","Время проверки истекло. Нажмите кнопку, чтобы попробовать снова.",true);button.disabled=false;return;}
+    accountPhonePollTimer=setTimeout(poll,2000);
+   }catch(e){note("phoneMsg",e.message||"Не удалось проверить звонок.",true);button.disabled=false;}
+  };
+  accountPhonePollTimer=setTimeout(poll,2000);
+ }catch(e){note("phoneMsg",e.message||"Не удалось начать проверку.",true);button.disabled=false;}
+});
+$("requestDeleteAccountBtn").addEventListener("click",async()=>{
+ const button=$("requestDeleteAccountBtn");button.disabled=true;
+ try{const {error}=await sb.rpc("request_account_deletion");if(error)throw error;note("deleteAccountMsg","Запрос создан и ожидает рассмотрения администратором. Повторная заявка не создаётся.",false);}
+ catch(e){note("deleteAccountMsg","Не удалось создать запрос: "+(e.message||"ошибка"),true);}
+ finally{button.disabled=false;}
 });
 async function mrProcessScheduled(){
  if(!me)return;let rows=mrScheduled(),changed=false;
@@ -2474,10 +2548,15 @@ async function fillAccount() {
   setBio.value = p.bio || "";
   $("setStatus").value = p.status || "";
   $("bioCount").textContent = String(200 - setBio.value.length);
-  note("setMsg", ""); note("extraMsg", ""); note("emailMsg", ""); note("passMsg", "");
-  $("setPass").value = ""; $("setPass2").value = ""; $("setNewEmail").value = "";
+  note("setMsg", ""); note("extraMsg", ""); note("emailMsg", ""); note("passMsg", ""); note("phoneMsg", ""); note("deleteAccountMsg", "");
+  $("setCurrentPass").value = ""; $("setPass").value = ""; $("setPass2").value = ""; $("setNewEmail").value = "";
   $("setCity").value = ""; $("setBirthday").value = ""; $("setLinkSite").value = "";
   $("setShowExtra").checked = p.show_extra !== false;
+  const { data: phoneState, error: phoneStateError } = await sb.functions.invoke("phone-verification", { body: { action: "state" } });
+  if (!phoneStateError) {
+    $("setCurrentPhone").textContent = phoneState?.verified ? phoneState.phone : "Не подтверждён";
+    $("setPhone").value = phoneState?.verified && phoneState.phone ? mrNormalizePhone(phoneState.phone).formatted : "+7";
+  }
   // Город, дата рождения и ссылки приходят отдельной функцией (с учётом приватности)
   const { data } = await sb.rpc("get_profile_extra", { ids: [me.id] });
   const extra = data && data[0];
@@ -2534,16 +2613,20 @@ $("saveEmail").addEventListener("click", async () => {
   note("emailMsg", "Письмо для подтверждения отправлено на " + email + ". Адрес сменится после перехода по ссылке.", false);
 });
 $("savePass").addEventListener("click", async () => {
-  const pass = $("setPass").value;
-  const pass2 = $("setPass2").value;
-  if (pass.length < 6) { note("passMsg", "Пароль должен быть не короче 6 символов", true); return; }
-  if (pass !== pass2) { note("passMsg", "Пароли не совпадают", true); return; }
-  $("savePass").disabled = true;
-  const { error } = await sb.auth.updateUser({ password: pass });
-  $("savePass").disabled = false;
-  if (error) { note("passMsg", "Не получилось: " + translateError(error.message), true); return; }
-  $("setPass").value = ""; $("setPass2").value = "";
-  note("passMsg", "Пароль изменён");
+  const currentPassword=$("setCurrentPass").value,pass=$("setPass").value,pass2=$("setPass2").value;
+  if(!currentPassword){note("passMsg","Введите текущий пароль",true);return;}
+  if(pass.length<6){note("passMsg","Новый пароль должен быть не короче 6 символов",true);return;}
+  if(pass!==pass2){note("passMsg","Новые пароли не совпадают",true);return;}
+  $("savePass").disabled=true;
+  try{
+    const verified=await sb.auth.signInWithPassword({email:me.email,password:currentPassword});
+    if(verified.error){note("passMsg","Текущий пароль указан неверно",true);return;}
+    const changed=await sb.auth.updateUser({password:pass});
+    if(changed.error)throw changed.error;
+    $("setCurrentPass").value="";$("setPass").value="";$("setPass2").value="";
+    note("passMsg","Пароль успешно изменён");
+  }catch(e){note("passMsg","Не удалось сменить пароль: "+translateError(e.message||"Ошибка"),true);}
+  finally{$("savePass").disabled=false;}
 });
 
 // Фото профиля: обрезаем до квадрата 512×512 и загружаем в хранилище
@@ -2594,10 +2677,11 @@ function fillPrivacy() {
   const p = myProfile();
   document.querySelectorAll('[name="lsPriv"]').forEach((r) => { r.checked = r.value === (p.last_seen_privacy || "everyone"); });
   document.querySelectorAll('[name="dmPriv"]').forEach((r) => { r.checked = r.value === (p.allow_dm || "everyone"); });
+  document.querySelectorAll('[name="phonePriv"]').forEach((r) => { r.checked = r.value === (p.phone_privacy || "nobody"); });
   $("blockedCount").textContent = blocked.size ? String(blocked.size) : "";
   note("privMsg", "");
 }
-[["lsPriv", "last_seen_privacy"], ["dmPriv", "allow_dm"]].forEach(([name, col]) => {
+[["lsPriv", "last_seen_privacy"], ["dmPriv", "allow_dm"], ["phonePriv", "phone_privacy"]].forEach(([name, col]) => {
   document.querySelectorAll('[name="' + name + '"]').forEach((r) => r.addEventListener("change", async () => {
     const { error } = await sb.from("profiles").update({ [col]: r.value }).eq("id", me.id);
     if (error) { note("privMsg", "Не сохранилось: " + error.message, true); fillPrivacy(); return; }
