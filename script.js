@@ -648,17 +648,22 @@ async function mrResolveImportedContact(person){
   email:Array.isArray(person.email)?person.email[0]:(person.email||""),
   phone:Array.isArray(person.tel)?person.tel[0]:(person.tel||person.phone||"")};
  if(row.email){
-  const {data,error}=await sb.rpc("start_private_chat_by_email",{p_email:String(row.email).trim().toLowerCase()});
-  if(!error&&data){row.chat_id=data;return row;}
+  const {data,error}=await sb.rpc("save_contact_by_email",{p_email:String(row.email).trim().toLowerCase()});
+  if(!error&&data){row.user_id=data;return row;}
  }
  const parsed=mrNormalizePhone(row.phone);
- if(parsed.valid){const {data,error}=await sb.functions.invoke("phone-verification",{body:{action:"lookup",phone:parsed.normalized}});if(!error&&data?.found&&data?.canChat&&data.chatId)row.chat_id=data.chatId;}
+ if(parsed.valid){const {data,error}=await sb.functions.invoke("phone-verification",{body:{action:"save-contact",phone:parsed.normalized}});if(!error&&data?.found&&data?.saved&&data.userId)row.user_id=data.userId;}
  return row;
 }
 async function mrProcessDeviceContacts(picked){
  contactsStatus.textContent="Проверяем выбранные контакты…";const rows=[];
  for(const person of picked){try{rows.push(await mrResolveImportedContact(person));}catch(e){rows.push({name:(person.name||"Контакт"),email:(person.email||[])[0]||"",phone:(person.tel||[])[0]||""});}}
- await loadAll();rows.forEach(row=>{if(row.chat_id){const chat=chats.find(c=>c.id===row.chat_id),uid=chat&&otherUserId(chat);if(uid&&profiles[uid])row.user_id=uid;}});
+ await loadAll();
+ const matchedIds=rows.map(row=>row.user_id).filter(Boolean);
+ if(matchedIds.length){
+  const {data:matchedProfiles,error:matchedError}=await sb.from("profiles").select("id,display_name,username,avatar_url").in("id",matchedIds);
+  if(!matchedError)(matchedProfiles||[]).forEach(profile=>{profiles[profile.id]=profile;});
+ }
  mrSaveDeviceContacts(rows);contactsPermissionPrompt.hidden=true;renderContacts(rows);
  const registered=rows.filter(x=>x.user_id||x.chat_id).length;
  hideContactsPopup();contactsStatus.textContent="Импортировано: "+rows.length+" · в MessageRoom: "+registered+" · не найдены или недоступны по настройкам приватности: "+(rows.length-registered);
