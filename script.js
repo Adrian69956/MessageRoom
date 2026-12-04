@@ -837,10 +837,12 @@ async function getMediaSignedUrl(bucket, path) {
   try{return await promise;}catch(error){mediaSignedUrlCache.delete(key);throw error;}
 }
 async function appendMediaPreview(container, path, type, bucket) {
-  const isImage = type !== "video" && type !== "file";
+  const isVideoNote = type === "video_note";
+  const isVideo = type === "video" || isVideoNote;
+  const isImage = !isVideo && type !== "file";
   const storedName = (String(path).split("/").pop() || "").split("__").slice(1).join("__");
   const isCompressed = /^compressed__/i.test(storedName);
-  const filename = storedName.replace(/^compressed__/i, "") || (isImage ? "Фото" : "Видео");
+  const filename = storedName.replace(/^compressed__/i, "") || (isImage ? "Фото" : isVideo ? "Видео" : "Файл");
   const wrap = el("div", "media-preview" + (isImage ? " media-attachment-card" : ""));
   wrap.append(el("div", "media-loading", "Загрузка медиа…"));
   container.append(wrap);
@@ -852,9 +854,10 @@ async function appendMediaPreview(container, path, type, bucket) {
   if (type === "file") {
     const link=el("a","media-file-card",filename);link.href=signedUrl;link.target="_blank";link.rel="noopener noreferrer";link.download=filename;link.append(el("small","media-file-size","Скачать файл"));wrap.append(link);return;
   }
-  if (!isImage) {
+  if (isVideo) {
     node = document.createElement("video");
     node.controls = true; node.playsInline = true; node.preload = "metadata";
+    if (isVideoNote) { wrap.classList.add("video-note-message"); node.className = "video-note-player"; node.muted = false; }
     node.src = signedUrl;
     wrap.append(node);
     return;
@@ -1269,7 +1272,7 @@ async function uploadChatMedia(file, messageText) {
     return false;
   }
   if (up.error) { toast("Не удалось загрузить: " + up.error.message); return false; }
-  const row = { chat_id: c.id, text: messageText || null, media_path: path, media_type: file.type.startsWith("video/") ? "video" : "image", media_mime: file.type, media_size: file.size };
+  const row = { chat_id: c.id, text: messageText || null, media_path: path, media_type: file._videoNote ? "video_note" : file.type.startsWith("video/") ? "video" : "image", media_mime: file.type, media_size: file.size };
   if (replyTo) row.reply_to = replyTo.id;
   const { data, error } = await sb.from("messages").insert(row).select().single();
   if (error) {
@@ -1280,6 +1283,70 @@ async function uploadChatMedia(file, messageText) {
   return true;
 }
 
+
+
+// ---------- Круглые видеосообщения ----------
+let videoNoteStream = null, videoNoteRecorder = null, videoNoteChunks = [], videoNoteBlob = null, videoNoteTimer = null;
+function stopVideoNoteCamera() {
+  clearTimeout(videoNoteTimer); videoNoteTimer = null;
+  if (videoNoteRecorder && videoNoteRecorder.state !== "inactive") { try { videoNoteRecorder.stop(); } catch (e) {} }
+  videoNoteRecorder = null;
+  if (videoNoteStream) videoNoteStream.getTracks().forEach(track => track.stop());
+  videoNoteStream = null;
+  const preview = $("videoNotePreview"); if (preview) { preview.pause(); preview.srcObject = null; }
+}
+function closeVideoNoteRecorder() {
+  stopVideoNoteCamera(); videoNoteBlob = null; videoNoteChunks = [];
+  $("videoNoteModal").hidden = true;
+  $("videoNoteStart").hidden = false; $("videoNoteSend").hidden = true;
+  $("videoNoteStatus").textContent = "Камера выключена";
+}
+async function openVideoNoteRecorder() {
+  const chat = currentChat();
+  if (!chat || !canWrite(chat)) { toast("В этом чате нельзя отправлять сообщения"); return; }
+  $("videoNoteModal").hidden = false;
+  $("videoNoteStatus").textContent = "Подключаем камеру…";
+  try {
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error("Запись видео не поддерживается этим браузером");
+    videoNoteStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 720 }, height: { ideal: 720 } }, audio: true });
+    const preview = $("videoNotePreview"); preview.srcObject = videoNoteStream; await preview.play().catch(() => {});
+    $("videoNoteStatus").textContent = "Камера готова. Максимум 60 секунд.";
+  } catch (e) {
+    stopVideoNoteCamera(); $("videoNoteStatus").textContent = e.message || "Нет доступа к камере";
+    $("videoNoteStart").hidden = true;
+  }
+}
+$("videoNoteStart").addEventListener("click", () => {
+  if (!videoNoteStream) return;
+  const types = ["video/webm;codecs=vp8,opus","video/webm","video/mp4"];
+  const mime = types.find(x => MediaRecorder.isTypeSupported(x));
+  try { videoNoteRecorder = mime ? new MediaRecorder(videoNoteStream,{mimeType:mime}) : new MediaRecorder(videoNoteStream); }
+  catch(e) { $("videoNoteStatus").textContent = "Не удалось начать запись"; return; }
+  videoNoteChunks = [];
+  videoNoteRecorder.addEventListener("dataavailable", e => { if(e.data?.size) videoNoteChunks.push(e.data); });
+  videoNoteRecorder.addEventListener("stop", () => {
+    const blob = new Blob(videoNoteChunks,{type:videoNoteRecorder?.mimeType || mime || "video/webm"});
+    if(blob.size){videoNoteBlob=blob;$("videoNoteStatus").textContent="Запись готова · "+Math.max(1,Math.round(blob.size/1024))+" КБ";$("videoNoteSend").hidden=false;}
+    if(videoNoteStream)videoNoteStream.getTracks().forEach(t=>t.stop());
+    videoNoteStream=null;$("videoNotePreview").srcObject=null;
+  },{once:true});
+  videoNoteRecorder.start(250); $("videoNoteStart").hidden=true;
+  $("videoNoteStatus").textContent="● Идёт запись… 0:00";
+  const started=Date.now();
+  const tick=()=>{if(!videoNoteRecorder||videoNoteRecorder.state==="inactive")return;const sec=Math.floor((Date.now()-started)/1000);$("videoNoteStatus").textContent="● Идёт запись… "+Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");if(sec>=60){videoNoteRecorder.stop();videoNoteRecorder=null;return;}videoNoteTimer=setTimeout(tick,500);};tick();
+});
+$("videoNoteSend").addEventListener("click",async()=>{
+  if(!videoNoteBlob)return;
+  const blob=videoNoteBlob, ext=blob.type.includes("mp4")?"mp4":"webm";
+  const file=new File([blob],"video-note-"+Date.now()+"."+ext,{type:blob.type||"video/webm"});
+  file._videoNote=true;
+  $("videoNoteSend").disabled=true;
+  try { const ok=await uploadChatMedia(file); if(ok)closeVideoNoteRecorder(); }
+  finally {$("videoNoteSend").disabled=false;}
+});
+$("videoNoteCancel").addEventListener("click",closeVideoNoteRecorder);
+$("videoNoteClose").addEventListener("click",closeVideoNoteRecorder);
+$("videoNoteModal").addEventListener("click",e=>{if(e.target===$("videoNoteModal"))closeVideoNoteRecorder();});
 
 const STICKER_PACKS = ["😂","🥹","😍","😘","😎","🤩","😭","😡","🤔","🥳","🤗","😴","🤯","🙃","😇","🥰","😱","🤝","👏","🙌","🙏","💪","❤️","💔","🔥","✨","🎉","💯","🐱","🐼","🐸","🦊","🐻","🐵","🐧","🦄","🌈","🍓","🍕","☕","🌸","⭐","💖","💫","👀","💀","👻","🤖"];
 const gsPanel = $("gifStickerPanel"), stickerGrid = $("stickerGrid"), gifLinkPane = $("gifLinkPane");
@@ -1321,7 +1388,7 @@ const attachMenu=$("attachMenu"),attachBtn=$("attachBtn");
 function closeAttachMenu(){if(attachMenu)attachMenu.hidden=true;}
 if(attachBtn&&attachMenu){
  attachBtn.addEventListener("click",e=>{e.stopPropagation();attachMenu.hidden=!attachMenu.hidden;});
- attachMenu.addEventListener("click",e=>{const b=e.target.closest("[data-attach-action]");if(!b)return;const action=b.dataset.attachAction;closeAttachMenu();if(action==="gallery")$("chatMediaFile").click();if(action==="files")$("chatDocumentFile").click();if(action==="poll")openPollComposer();});
+ attachMenu.addEventListener("click",e=>{const b=e.target.closest("[data-attach-action]");if(!b)return;const action=b.dataset.attachAction;closeAttachMenu();if(action==="gallery")$("chatMediaFile").click();if(action==="files")$("chatDocumentFile").click();if(action==="poll")openPollComposer();if(action==="video-note")openVideoNoteRecorder();});
  document.addEventListener("click",e=>{if(!e.target.closest(".attach-menu-wrap"))closeAttachMenu();});
 }
 function openPollComposer(){
@@ -1471,6 +1538,7 @@ const VOICE_MIMES = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio
 let recording = null;
 let recordingStopTimer = null;
 let activeAudio = null;
+let activeAudioButton = null;
 let pendingPostVoice = null;
 
 function pickVoiceMime() {
@@ -1482,37 +1550,67 @@ function pickVoiceMime() {
 function voicePlayer(path, ms) {
   const wrap = el("div", "voice");
   const btn = el("button", "voice-play", "▶");
-  btn.title = "Прослушать";
-  const bar = el("div", "voice-bar");
-  const fill = el("div", "voice-fill");
+  btn.type = "button"; btn.title = "Прослушать";
+  const bar = el("button", "voice-bar", "");
+  bar.type = "button"; bar.title = "Перемотать";
+  const fill = el("span", "voice-fill");
   bar.append(fill);
   const time = el("span", "voice-time", fmtMs(ms || 0));
-  wrap.append(btn, bar, time);
-
-  let audio = null;
+  const speed = el("button", "voice-speed", "1×");
+  speed.type = "button"; speed.title = "Скорость воспроизведения";
+  wrap.append(btn, bar, time, speed);
+  let audio = null, rate = 1;
+  const duration = Math.max(0, Number(ms) || 0);
+  function updateProgress() {
+    if (!audio) return;
+    const total = audio.duration && isFinite(audio.duration) ? audio.duration : duration / 1000;
+    fill.style.width = (total > 0 ? Math.min(100, audio.currentTime / total * 100) : 0) + "%";
+    time.textContent = fmtMs(Math.round((audio.currentTime || 0) * 1000));
+  }
+  async function loadAudio() {
+    if (audio) return true;
+    btn.disabled = true;
+    const { data, error } = await sb.storage.from("voice").createSignedUrl(path, 3600);
+    btn.disabled = false;
+    if (error || !data) { toast("Не удалось открыть голосовое: " + (error ? error.message : "нет ссылки")); return false; }
+    audio = new Audio(data.signedUrl);
+    audio.preload = "metadata";
+    audio.addEventListener("timeupdate", updateProgress);
+    audio.addEventListener("ended", () => {
+      btn.textContent = "▶"; fill.style.width = "0%"; time.textContent = fmtMs(duration);
+      if (activeAudio === audio) activeAudio = null;
+      if (activeAudioButton === btn) activeAudioButton = null;
+    });
+    audio.addEventListener("error", () => { toast("Не получилось проиграть запись"); btn.textContent = "▶"; });
+    return true;
+  }
   btn.addEventListener("click", async () => {
-    if (!audio) {
-      btn.disabled = true;
-      const { data, error } = await sb.storage.from("voice").createSignedUrl(path, 3600);
-      btn.disabled = false;
-      if (error || !data) { toast("Не удалось открыть голосовое: " + (error ? error.message : "нет ссылки")); return; }
-      audio = new Audio(data.signedUrl);
-      audio.addEventListener("timeupdate", () => {
-        const total = audio.duration && isFinite(audio.duration) ? audio.duration : Math.max(1, (ms || 0) / 1000);
-        fill.style.width = Math.min(100, (audio.currentTime / total) * 100) + "%";
-      });
-      audio.addEventListener("ended", () => { btn.textContent = "▶"; fill.style.width = "0%"; activeAudio = null; });
-      audio.addEventListener("error", () => { toast("Не получилось проиграть запись"); btn.textContent = "▶"; });
-    }
+    if (!await loadAudio()) return;
     if (audio.paused) {
-      if (activeAudio && activeAudio !== audio) { activeAudio.pause(); activeAudio = null; }
+      if (activeAudio && activeAudio !== audio) {
+        activeAudio.pause();
+        if (activeAudioButton) activeAudioButton.textContent = "▶";
+      }
       try { await audio.play(); } catch (err) { toast("Браузер не дал включить звук"); return; }
-      activeAudio = audio;
-      btn.textContent = "⏸";
+      activeAudio = audio; activeAudioButton = btn; btn.textContent = "⏸";
     } else {
-      audio.pause();
-      btn.textContent = "▶";
+      audio.pause(); btn.textContent = "▶";
+      if (activeAudio === audio) activeAudio = null;
+      if (activeAudioButton === btn) activeAudioButton = null;
     }
+  });
+  bar.addEventListener("click", async e => {
+    if (!await loadAudio()) return;
+    const rect = bar.getBoundingClientRect();
+    if (rect.width && audio.duration && isFinite(audio.duration)) {
+      audio.currentTime = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width)) * audio.duration;
+      updateProgress();
+    }
+  });
+  speed.addEventListener("click", () => {
+    rate = rate === 1 ? 1.5 : rate === 1.5 ? 2 : 1;
+    speed.textContent = rate + "×";
+    if (audio) audio.playbackRate = rate;
   });
   return wrap;
 }
