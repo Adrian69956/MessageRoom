@@ -751,8 +751,9 @@ function openChat(id) {
     $("railFeed").classList.remove("active");
     document.querySelector('.rail-btn[data-rail="scrChats"]').classList.add("active");
   }
-  if (currentId !== id) { cancelCompose(); input.value = ""; if(richInput) richInput.innerHTML=""; autoGrow(); }
+  if (currentId !== id) { if(typeof mrSaveDraft==="function")mrSaveDraft(); cancelCompose(); input.value = ""; if(richInput) richInput.innerHTML=""; autoGrow(); }
   currentId = target.id;
+  if(typeof mrRestoreDraft==="function")mrRestoreDraft(target.id);
   const c = target;
   unreadFrom = c && unreadCount(c) ? c.lastRead : 0;
   app.classList.add("in-chat");
@@ -2143,6 +2144,85 @@ async function startApp(user) {
   clearInterval(presenceTimer);
   presenceTimer = setInterval(() => { touchPresence(); refreshPresence(); renderChatList(); }, 60000);
 }
+
+/* MessageRoom extras: drafts, scheduled messages, global message search, session controls. */
+const MR_DRAFT_KEY="mr_drafts_v1";
+const MR_SCHEDULE_KEY="mr_scheduled_v1";
+let mrScheduleTimer=null,mrSearchTimer=null;
+function mrReadStore(key,fallback){try{return JSON.parse(localStorage.getItem(key)||"null")||fallback;}catch(_){return fallback;}}
+function mrWriteStore(key,value){try{localStorage.setItem(key,JSON.stringify(value));}catch(e){console.warn("Local storage unavailable",e);}}
+function mrDrafts(){return mrReadStore(MR_DRAFT_KEY,{});}
+function mrSaveDraft(){if(!me||!currentId)return;const drafts=mrDrafts(),value=(richInput?input.value:input.value)||"";if(value.trim())drafts[me.id+":"+currentId]=value;else delete drafts[me.id+":"+currentId];mrWriteStore(MR_DRAFT_KEY,drafts);}
+function mrRestoreDraft(chatId){if(!me||!chatId)return;const value=mrDrafts()[me.id+":"+chatId]||"";input.value=value;if(richInput)richInput.innerHTML=markdownToEditorHtml(value);autoGrow();}
+function mrScheduled(){return mrReadStore(MR_SCHEDULE_KEY,[]);}
+function mrSaveScheduled(rows){mrWriteStore(MR_SCHEDULE_KEY,rows);}
+function mrCloseModal(id){const modal=$(id);if(modal){modal.classList.remove("open");modal.setAttribute("aria-hidden","true");}}
+function mrOpenModal(id){const modal=$(id);if(modal){modal.classList.add("open");modal.setAttribute("aria-hidden","false");}}
+document.querySelectorAll("[data-extra-close]").forEach(b=>b.addEventListener("click",()=>mrCloseModal(b.dataset.extraClose)));
+document.querySelectorAll(".mr-extra-modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)mrCloseModal(m.id);}));
+if(input)input.addEventListener("input",mrSaveDraft);
+if(richInput)richInput.addEventListener("input",()=>{setTimeout(mrSaveDraft,0);});
+const mrOriginalOpenChat=openChat;
+openChat=function(id){if(currentId&&currentId!==id)mrSaveDraft();mrOriginalOpenChat(id);mrRestoreDraft(id);};
+const mrOriginalCloseChat=closeChat;
+closeChat=function(){mrSaveDraft();mrOriginalCloseChat();};
+const mrOriginalSendMessage=sendMessage;
+sendMessage=async function(){const before=input.value;await mrOriginalSendMessage();if(!input.value.trim()&&currentId){const d=mrDrafts();delete d[me.id+":"+currentId];mrWriteStore(MR_DRAFT_KEY,d);}};
+const mrSearchOpen=$("messageSearchOpen");
+if(mrSearchOpen)mrSearchOpen.addEventListener("click",()=>{ $("messageSearchQuery").value="";$("messageSearchResults").innerHTML="";mrOpenModal("messageSearchModal");$("messageSearchQuery").focus();});
+async function mrRunMessageSearch(){
+ const q=$("messageSearchQuery").value.trim(),box=$("messageSearchResults");if(!q||!me)return;
+ box.innerHTML='<div class="mr-extra-hint">Ищем…</div>';
+ try{
+  const ids=chats.filter(c=>!c.archived).map(c=>c.id);if(!ids.length){box.textContent="Нет доступных чатов";return;}
+  const {data,error}=await sb.from("messages").select("id,chat_id,sender_id,text,created_at,media_path,media_type,voice_path").in("chat_id",ids).ilike("text","%"+q.replace(/[%_\\]/g,"\\function stopApp() {")+"%").order("created_at",{ascending:false}).limit(60);
+  if(error)throw error;box.innerHTML="";
+  (data||[]).forEach(m=>{const c=chats.find(x=>x.id===m.chat_id);if(!c)return;const b=el("button","mr-extra-result");const title=el("strong","",chatTitle(c));const body=el("span","",m.text|| (m.media_path?"📎 Файл":m.voice_path?"🎤 Голосовое сообщение":"Вложение"));const date=el("small","",new Date(m.created_at).toLocaleString("ru-RU"));b.append(title,body,date);b.addEventListener("click",()=>{mrCloseModal("messageSearchModal");openChat(c.id);});box.append(b);});
+  if(!data?.length)box.textContent="Ничего не найдено";
+ }catch(e){box.textContent="Ошибка поиска: "+(e.message||"попробуйте ещё раз");}
+}
+$("messageSearchQuery").addEventListener("input",()=>{clearTimeout(mrSearchTimer);mrSearchTimer=setTimeout(mrRunMessageSearch,300);});
+const mrScheduleOpen=$("scheduleMessageOpen");
+if(mrScheduleOpen)mrScheduleOpen.addEventListener("click",()=>{
+ const c=currentChat();if(!c||!canWrite(c)){toast("Сначала откройте чат, где можно отправлять сообщения");return;}
+ if(!input.value.trim()){toast("Сначала напишите сообщение");(richInput||input).focus();return;}
+ const at=new Date(Date.now()+5*60000);at.setSeconds(0,0);
+ $("scheduleMessageAt").value=new Date(at.getTime()-at.getTimezoneOffset()*60000).toISOString().slice(0,16);
+ $("scheduleMessagePreview").textContent=input.value.trim().slice(0,500);
+ mrOpenModal("scheduleMessageModal");
+});
+$("scheduleMessageConfirm").addEventListener("click",()=>{
+ const c=currentChat(),textValue=input.value.trim(),when=new Date($("scheduleMessageAt").value);
+ if(!c||!textValue||!Number.isFinite(when.getTime())||when.getTime()<Date.now()+30000){toast("Выберите время хотя бы через 30 секунд");return;}
+ const rows=mrScheduled();rows.push({id:crypto.randomUUID(),user_id:me.id,chat_id:c.id,text:textValue,send_at:when.toISOString()});mrSaveScheduled(rows);
+ input.value="";if(richInput)richInput.innerHTML="";autoGrow();mrSaveDraft();mrCloseModal("scheduleMessageModal");toast("Сообщение запланировано");mrProcessScheduled();
+});
+async function mrProcessScheduled(){
+ if(!me)return;let rows=mrScheduled(),changed=false;
+ const due=rows.filter(r=>r.user_id===me.id&&Date.parse(r.send_at)<=Date.now());
+ for(const row of due){
+  try{const {data,error}=await sb.from("messages").insert({chat_id:row.chat_id,text:row.text}).select().single();if(error)throw error;if(currentId===row.chat_id)addMessage(data,true);rows=rows.filter(x=>x.id!==row.id);changed=true;}
+  catch(e){row.last_error=e.message;row.send_at=new Date(Date.now()+60000).toISOString();changed=true;toast("Отложенное сообщение не отправлено: "+e.message);}
+ }
+ if(changed)mrSaveScheduled(rows);
+}
+function mrShowSessionInfo(){
+ const elInfo=$("currentSessionInfo");if(!elInfo)return;
+ const ua=navigator.userAgent||"Браузер",device=/Android/i.test(ua)?"Android":/iPhone|iPad/i.test(ua)?"iPhone/iPad":/Windows/i.test(ua)?"Windows":/Mac OS/i.test(ua)?"macOS":/Linux/i.test(ua)?"Linux":"Это устройство";
+ const browser=/Edg\//.test(ua)?"Microsoft Edge":/Firefox\//.test(ua)?"Firefox":/Chrome\//.test(ua)?"Chrome":/Safari\//.test(ua)?"Safari":"Браузер";
+ elInfo.textContent=device+" · "+browser+" · текущий сеанс";
+}
+$("signOutOtherSessions")?.addEventListener("click",async()=>{
+ const status=$("sessionsStatus");if(!confirm("Завершить все остальные сеансы MessageRoom? На других устройствах потребуется войти снова."))return;
+ status.textContent="Завершаем…";
+ const {error}=await sb.auth.signOut({scope:"others"});
+ status.textContent=error?"Не удалось завершить сеансы: "+error.message:"Все остальные сеансы завершены. Текущий сеанс сохранён.";
+});
+const mrOriginalStartApp=startApp;
+startApp=async function(user){await mrOriginalStartApp(user);mrShowSessionInfo();await mrProcessScheduled();clearInterval(mrScheduleTimer);mrScheduleTimer=setInterval(mrProcessScheduled,15000);};
+const mrOriginalStopApp=stopApp;
+stopApp=function(){clearInterval(mrScheduleTimer);mrOriginalStopApp();};
+
 function stopApp() {
   if (recording) stopRecording(false);
   unsubscribeRealtime();
