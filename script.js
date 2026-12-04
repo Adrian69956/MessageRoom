@@ -1281,7 +1281,7 @@ async function uploadChatMedia(file, messageText) {
 
 
 // ---------- Круглые видеосообщения ----------
-let videoNoteStream = null, videoNoteRecorder = null, videoNoteChunks = [], videoNoteBlob = null, videoNoteTimer = null, videoNoteDiscard = false;
+let videoNoteStream = null, videoNoteRecorder = null, videoNoteChunks = [], videoNoteBlob = null, videoNoteTimer = null, videoNoteDiscard = false, videoNoteAutoSend = false;
 function stopVideoNoteCamera() {
   clearTimeout(videoNoteTimer); videoNoteTimer = null;
   if (videoNoteRecorder && videoNoteRecorder.state !== "inactive") { try { videoNoteRecorder.stop(); } catch (e) {} }
@@ -1291,7 +1291,7 @@ function stopVideoNoteCamera() {
   const preview = $("videoNotePreview"); if (preview) { preview.pause(); preview.srcObject = null; }
 }
 function closeVideoNoteRecorder() {
-  videoNoteDiscard = true; stopVideoNoteCamera(); videoNoteBlob = null; videoNoteChunks = [];
+  videoNoteAutoSend=false; videoNoteDiscard = true; stopVideoNoteCamera(); videoNoteBlob = null; videoNoteChunks = [];
   $("videoNoteModal").hidden = true;
   $("videoNoteStart").hidden = false; $("videoNoteSend").hidden = true;
   $("videoNoteStatus").textContent = "Камера выключена";
@@ -1323,7 +1323,7 @@ $("videoNoteStart").addEventListener("click", () => {
   videoNoteRecorder.addEventListener("stop", () => {
     if (videoNoteDiscard) return;
     const blob = new Blob(videoNoteChunks,{type:videoNoteRecorder?.mimeType || mime || "video/webm"});
-    if(blob.size){videoNoteBlob=blob;$("videoNoteStatus").textContent="Запись готова · "+Math.max(1,Math.round(blob.size/1024))+" КБ";$("videoNoteSend").hidden=false;}
+    if(blob.size){videoNoteBlob=blob;$("videoNoteStatus").textContent="Запись готова · "+Math.max(1,Math.round(blob.size/1024))+" КБ";$("videoNoteSend").hidden=false;} if(videoNoteAutoSend&&blob.size){videoNoteAutoSend=false;const f=new File([blob],"video-note-"+Date.now()+"."+(blob.type.includes("mp4")?"mp4":"webm"),{type:blob.type||"video/webm"});f._videoNote=true;uploadChatMedia(f).then(ok=>{if(ok)closeVideoNoteRecorder();});}
     if(videoNoteStream)videoNoteStream.getTracks().forEach(t=>t.stop());
     videoNoteStream=null;$("videoNotePreview").srcObject=null;
   },{once:true});
@@ -1345,6 +1345,10 @@ $("videoNoteCancel").addEventListener("click",closeVideoNoteRecorder);
 $("videoNoteClose").addEventListener("click",closeVideoNoteRecorder);
 $("videoNoteModal").addEventListener("click",e=>{if(e.target===$("videoNoteModal"))closeVideoNoteRecorder();});
 
+let videoHoldTimer=null,videoHoldPointer=null,videoHoldActive=false,videoHoldReleased=false,videoHoldRecorder=null;
+$("videoNoteBtn").addEventListener("pointerdown",e=>{if(e.button!==undefined&&e.button!==0)return;e.preventDefault();videoHoldPointer=e.pointerId;videoHoldActive=false;videoHoldReleased=false;videoHoldTimer=setTimeout(async()=>{videoHoldActive=true;await openVideoNoteRecorder();if(videoNoteStream){$("videoNoteStart").click();videoHoldRecorder=videoNoteRecorder;if(videoHoldReleased&&videoHoldRecorder&&videoHoldRecorder.state==="recording"){videoNoteAutoSend=true;videoHoldRecorder.stop();}}},260);});
+$("videoNoteBtn").addEventListener("pointerup",e=>{if(videoHoldPointer!==e.pointerId)return;videoHoldPointer=null;clearTimeout(videoHoldTimer);if(videoHoldActive){videoHoldReleased=true;if(videoHoldRecorder&&videoHoldRecorder.state==="recording"){videoNoteAutoSend=true;videoHoldRecorder.stop();}}else openVideoNoteRecorder();});
+$("videoNoteBtn").addEventListener("pointercancel",()=>{clearTimeout(videoHoldTimer);videoHoldPointer=null;if(videoHoldActive)closeVideoNoteRecorder();});
 const STICKER_PACKS = ["😂","🥹","😍","😘","😎","🤩","😭","😡","🤔","🥳","🤗","😴","🤯","🙃","😇","🥰","😱","🤝","👏","🙌","🙏","💪","❤️","💔","🔥","✨","🎉","💯","🐱","🐼","🐸","🦊","🐻","🐵","🐧","🦄","🌈","🍓","🍕","☕","🌸","⭐","💖","💫","👀","💀","👻","🤖"];
 const gsPanel = $("gifStickerPanel"), stickerGrid = $("stickerGrid"), gifLinkPane = $("gifLinkPane");
 function closeGifStickerPanel(){gsPanel.hidden=true;}
@@ -1659,6 +1663,7 @@ async function startRecording(context) {
   recordingStopTimer = setTimeout(() => { if (recording) stopRecording(true); }, 180000);
 }
 
+let pendingVoicePreview=null;
 async function stopRecording(send) {
   if (!recording) return;
   const current = recording;
@@ -1673,9 +1678,10 @@ async function stopRecording(send) {
   try { current.recorder.stop(); } catch (err) { /* уже остановлен */ }
   await Promise.race([stopped, new Promise((resolve) => setTimeout(resolve, 2000))]);
   current.stream.getTracks().forEach((track) => track.stop());
-  if (!send) return;
-  if (ms < 500) { toast("Слишком короткая запись"); return; }
+  if (!send && send !== "preview") return;
+  if (ms < 350) { toast("Слишком короткая запись"); return; }
   const blob = new Blob(current.chunks, { type: current.mime });
+  if (send === "preview" && current.context === "chat") { pendingVoicePreview={blob,ms}; const a=$("voicePreviewAudio"); a.src=URL.createObjectURL(blob); a.hidden=false; $("voicePreviewStatus").textContent="Запись готова"; $("voicePreviewStart").hidden=true; $("voicePreviewStop").hidden=true; $("voicePreviewSend").hidden=false; a.play().catch(()=>{}); return; }
   if (current.context === "post") {
     pendingPostVoice = { blob: blob, ms: ms };
     const name = $("postMediaName");
@@ -1729,7 +1735,15 @@ async function sendVoiceBlob(blob, ms, context) {
   addMessage(data, true);
 }
 
-$("micBtn").addEventListener("click", () => { if (recording) stopRecording(true); else startRecording("chat"); });
+let micHoldTimer=null,micPointer=null,micHoldActive=false,micStarted=false;
+function resetVoicePreview(){const a=$("voicePreviewAudio");a.pause();if(a.src.startsWith("blob:"))URL.revokeObjectURL(a.src);a.removeAttribute("src");a.hidden=true;pendingVoicePreview=null;$("voicePreviewStatus").textContent="Нажмите «Записать», чтобы начать";$("voicePreviewStart").hidden=false;$("voicePreviewStop").hidden=true;$("voicePreviewSend").hidden=true;$("voicePreviewModal").hidden=true;}
+$("micBtn").addEventListener("pointerdown",e=>{if(e.button!==undefined&&e.button!==0)return;e.preventDefault();micPointer=e.pointerId;micHoldActive=false;micStarted=false;micHoldTimer=setTimeout(async()=>{micHoldActive=true;await startRecording("chat");micStarted=!!recording;},220);});
+$("micBtn").addEventListener("pointerup",async e=>{if(micPointer!==e.pointerId)return;micPointer=null;clearTimeout(micHoldTimer);if(micHoldActive){if(micStarted&&recording)await stopRecording(true);}else{resetVoicePreview();$("voicePreviewModal").hidden=false;}});
+$("micBtn").addEventListener("pointercancel",async()=>{clearTimeout(micHoldTimer);micPointer=null;if(recording)await stopRecording(false);});
+$("voicePreviewStart").addEventListener("click",async()=>{resetVoicePreview();$("voicePreviewModal").hidden=false;$("voicePreviewStart").hidden=true;$("voicePreviewStop").hidden=false;$("voicePreviewStatus").textContent="Идёт запись…";await startRecording("chat");if(!recording){$("voicePreviewStart").hidden=false;$("voicePreviewStop").hidden=true;}});
+$("voicePreviewStop").addEventListener("click",async()=>{if(recording)await stopRecording("preview");});
+$("voicePreviewCancel").addEventListener("click",resetVoicePreview);
+$("voicePreviewSend").addEventListener("click",async()=>{if(!pendingVoicePreview)return;const p=pendingVoicePreview;resetVoicePreview();await sendVoiceBlob(p.blob,p.ms,"chat");});
 $("postMic").addEventListener("click", () => { if (recording) stopRecording(true); else startRecording("post"); });
 $("recCancel").addEventListener("click", () => stopRecording(false));
 $("recSend").addEventListener("click", () => stopRecording(true));
