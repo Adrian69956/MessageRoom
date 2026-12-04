@@ -518,6 +518,28 @@
       const {data:existing}=await sb.from("story_views").select("story_id").eq("story_id",s.id).eq("viewer_id",me.id).maybeSingle();
       if(!existing){await sb.from("story_views").insert({story_id:s.id,viewer_id:me.id});await renderStories();}
       bottom.append(status,reply,like);
+      const reactionBar=node("div","story-reaction-bar");
+      const reactionChoices=["❤️","🔥","😂","👏","😍","😮"];
+      let currentReaction=null;
+      const {data:myReaction}=await sb.from("story_reactions").select("reaction").eq("story_id",s.id).eq("user_id",me.id).maybeSingle();
+      currentReaction=myReaction?.reaction||null;
+      const {data:allReactions}=await sb.from("story_reactions").select("reaction").eq("story_id",s.id);
+      reactionChoices.forEach(emoji=>{
+        const count=(allReactions||[]).filter(r=>r.reaction===emoji).length;
+        const b=node("button","story-reaction"+(currentReaction===emoji?" selected":""),emoji+(count?" "+count:""));
+        b.type="button";b.setAttribute("aria-label","Реакция "+emoji);
+        b.addEventListener("click",async()=>{
+          b.disabled=true;
+          try{
+            if(currentReaction===emoji){const {error}=await sb.from("story_reactions").delete().eq("story_id",s.id).eq("user_id",me.id);if(error)throw error;currentReaction=null;}
+            else{const {error}=await sb.from("story_reactions").upsert({story_id:s.id,user_id:me.id,reaction:emoji},{onConflict:"story_id,user_id"});if(error)throw error;currentReaction=emoji;}
+            await renderViewerStory();
+          }catch(e){if(typeof toast==="function")toast("Не удалось сохранить реакцию");}
+          finally{b.disabled=false;}
+        });
+        reactionBar.append(b);
+      });
+      bottom.append(reactionBar);
     }
     $s("storyPrev").disabled=activeStoryIndex===0;
     $s("storyNext").disabled=activeStoryIndex===viewerStories.length-1;
