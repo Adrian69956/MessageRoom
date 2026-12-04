@@ -4,18 +4,18 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MessageRoom</title>
-  <link rel="stylesheet" href="style.css?v=20261204-folders-recorder-3">
+  <link rel="stylesheet" href="style.css?v=20261204-folder-files-storyfix-1">
   <link rel="manifest" href="manifest.json">
-  <link rel="icon" type="image/svg+xml" href="icon.svg?v=20261129-mr-logo-1">
+  <link rel="icon" type="image/svg+xml" href="icon.svg?v=20261204-brand-refresh-1">
   <link rel="apple-touch-icon" href="icon.svg?v=20261129-mr-logo-1">
-  <meta property="og:image" content="icon.svg">
+  <meta property="og:image" content="icon.svg?v=20261204-brand-refresh-1">
   <meta name="theme-color" content="#0077ff">
 </head>
 <body>
   <div class="app" id="app">
 
     <nav class="rail" id="rail">
-      <div class="rail-logo" title="MessageRoom"><img src="icon.svg?v=20261129-mr-logo-1" alt="MR"></div>
+      <div class="rail-logo" title="MessageRoom"><img src="icon.svg?v=20261204-brand-refresh-1" alt="MR"></div>
       <button class="rail-btn active" data-rail="scrChats" title="Чаты"><svg class="ic" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="rail-label">Чаты</span><span class="rail-badge" id="railBadge"></span></button>
       <button class="rail-btn" data-rail="scrContacts" title="Контакты"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M17 8h4m-2-2v4m-2 7c2.4.3 4 1.8 4 4"/></svg><span class="rail-label">Контакты</span></button>
       <button class="rail-btn" id="railFeed" title="Лента"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10"/><path d="M7 13h10"/><path d="M7 17h6"/></svg><span class="rail-label">Лента</span></button>
@@ -466,7 +466,7 @@
     <div class="story-create-card" id="storyCreateCard">
       <div class="story-modal-head"><h2>Новая история</h2><button class="icon-btn" id="storyCreateClose" type="button" aria-label="Закрыть">×</button></div>
       <div class="story-type-tabs"><button type="button" class="active" data-story-type="photo">Фото / видео</button><button type="button" data-story-type="text">Текст</button></div>
-      <div id="storyMediaFields"><label class="story-file-pick">Выбрать фото или видео<input type="file" id="storyMediaFile" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"></label><div class="story-file-name" id="storyFileName">Файл не выбран</div><div class="story-video-trim" id="storyVideoTrim" hidden><video id="storyTrimPreview" muted playsinline></video><div class="story-trim-time"><span id="storyTrimStartLabel">0:00</span><strong>Обрезка видео</strong><span id="storyTrimEndLabel">0:00</span></div><div class="story-trim-track"><input type="range" id="storyTrimStart" min="0" max="1" step="0.05" value="0" aria-label="Начало видео"><input type="range" id="storyTrimEnd" min="0" max="1" step="0.05" value="1" aria-label="Конец видео"></div><button type="button" class="story-video-edit-btn" id="storyVideoEdit">Добавить рисунок / текст</button><label class="story-frame-label">Выбрать кадр <input type="range" id="storyFrameScrub" min="0" max="1" step="0.05" value="0"></label><div class="story-trim-hint">Передвиньте боковые маркеры, чтобы обрезать начало и конец. Ползунок ниже выбирает кадр для предпросмотра.</div></div><textarea id="storyCaption" maxlength="500" rows="2" placeholder="Добавить подпись…"></textarea></div>
+      <div id="storyMediaFields"><label class="story-file-pick">Выбрать фото или видео<input type="file" id="storyMediaFile" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"></label><div class="story-file-name" id="storyFileName">Файл не выбран</div><div class="story-selected-preview" id="storySelectedPreview" hidden><img id="storySelectedPreviewImage" alt="Предпросмотр обработанного фото"><span>Предпросмотр</span></div><div class="story-video-trim" id="storyVideoTrim" hidden><video id="storyTrimPreview" muted playsinline></video><div class="story-trim-time"><span id="storyTrimStartLabel">0:00</span><strong>Обрезка видео</strong><span id="storyTrimEndLabel">0:00</span></div><div class="story-trim-track"><input type="range" id="storyTrimStart" min="0" max="1" step="0.05" value="0" aria-label="Начало видео"><input type="range" id="storyTrimEnd" min="0" max="1" step="0.05" value="1" aria-label="Конец видео"></div><button type="button" class="story-video-edit-btn" id="storyVideoEdit">Добавить рисунок / текст</button><label class="story-frame-label">Выбрать кадр <input type="range" id="storyFrameScrub" min="0" max="1" step="0.05" value="0"></label><div class="story-trim-hint">Передвиньте боковые маркеры, чтобы обрезать начало и конец. Ползунок ниже выбирает кадр для предпросмотра.</div></div><textarea id="storyCaption" maxlength="500" rows="2" placeholder="Добавить подпись…"></textarea></div>
       <div id="storyTextFields" hidden><textarea id="storyText" maxlength="2000" rows="6" placeholder="Напишите историю…"></textarea><label class="story-field-label">Фон<select id="storyBackground"><option value="blue">Синий</option><option value="violet">Фиолетовый</option><option value="pink">Розовый</option><option value="orange">Оранжевый</option><option value="green">Зелёный</option><option value="dark">Тёмный</option></select></label></div>
       <label class="story-field-label">История исчезнет через<select id="storyDuration"><option value="4">4 часа</option><option value="6">6 часов</option><option value="12" selected>12 часов</option></select></label>
       <div class="story-create-error" id="storyCreateError"></div><button class="save-btn" id="storyNextPrivacy" type="button">Далее</button>
@@ -792,12 +792,12 @@
     </div>
   </div>
 
-<div class="custom-folder-backdrop" id="customFolderModal" hidden><section class="custom-folder-dialog" role="dialog" aria-modal="true" aria-labelledby="customFolderTitle"><header><strong id="customFolderTitle">Новая папка</strong><button type="button" id="customFolderClose">×</button></header><label class="custom-folder-name">Название папки<input id="customFolderName" maxlength="24" placeholder="Например, Работа"></label><label class="custom-folder-search">Поиск чатов<input id="customFolderSearch" type="search" placeholder="Введите название чата"></label><div id="customFolderChats" class="custom-folder-chats"></div><footer><button type="button" id="customFolderSave" class="save-btn">Создать папку</button></footer></section></div><div class="voice-preview-backdrop" id="voicePreviewModal" hidden><section class="voice-preview-panel" role="dialog" aria-modal="true" aria-label="Голосовое сообщение"><strong>Голосовое сообщение</strong><div id="voicePreviewStatus">Нажмите «Записать», чтобы начать</div><audio id="voicePreviewAudio" controls hidden></audio><div class="voice-preview-actions"><button type="button" id="voicePreviewCancel" class="link-btn">Отмена</button><button type="button" id="voicePreviewStart" class="save-btn">● Записать</button><button type="button" id="voicePreviewStop" class="save-btn" hidden>Готово</button><button type="button" id="voicePreviewSend" class="save-btn" hidden>Отправить</button></div></section></div>
+<div class="custom-folder-backdrop" id="customFolderModal" hidden><section class="custom-folder-dialog" role="dialog" aria-modal="true" aria-labelledby="customFolderTitle"><header><strong id="customFolderTitle">Новая папка</strong><button type="button" id="customFolderClose">×</button></header><label class="custom-folder-name">Название папки<input id="customFolderName" maxlength="24" placeholder="Например, Работа"></label><label class="custom-folder-search">Поиск чатов<input id="customFolderSearch" type="search" placeholder="Введите название чата"></label><div id="customFolderChats" class="custom-folder-chats"></div><footer><button type="button" id="customFolderDelete" class="link-btn danger" hidden>Удалить папку</button><button type="button" id="customFolderSave" class="save-btn">Создать папку</button></footer></section></div><div class="voice-preview-backdrop" id="voicePreviewModal" hidden><section class="voice-preview-panel" role="dialog" aria-modal="true" aria-label="Голосовое сообщение"><strong>Голосовое сообщение</strong><div id="voicePreviewStatus">Нажмите «Записать», чтобы начать</div><audio id="voicePreviewAudio" controls hidden></audio><div class="voice-preview-actions"><button type="button" id="voicePreviewCancel" class="link-btn">Отмена</button><button type="button" id="voicePreviewStart" class="save-btn">● Записать</button><button type="button" id="voicePreviewStop" class="save-btn" hidden>Готово</button><button type="button" id="voicePreviewSend" class="save-btn" hidden>Отправить</button></div></section></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=1795780670"></script>
   <script src="auth.js?v=20261129-password-link-1"></script>
-  <script src="script.js?v=20261204-folders-recorder-2"></script>
-  <script src="stories.js?v=stories-9"></script>
+  <script src="script.js?v=20261204-folder-files-storyfix-1"></script>
+  <script src="stories.js?v=20261204-folder-files-storyfix-1"></script>
   <script src="push.js?v=1795780670"></script>
   <script src="admin.js?v=creator-mobile-2"></script>
   <script src="reports.js?v=20261129-inline-feed-1"></script>
