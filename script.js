@@ -1742,7 +1742,7 @@ $("micBtn").addEventListener("pointerup",async e=>{if(micPointer!==e.pointerId)r
 $("micBtn").addEventListener("pointercancel",async()=>{clearTimeout(micHoldTimer);micPointer=null;if(recording)await stopRecording(false);});
 $("voicePreviewStart").addEventListener("click",async()=>{resetVoicePreview();$("voicePreviewModal").hidden=false;$("voicePreviewStart").hidden=true;$("voicePreviewStop").hidden=false;$("voicePreviewStatus").textContent="Идёт запись…";await startRecording("chat");if(!recording){$("voicePreviewStart").hidden=false;$("voicePreviewStop").hidden=true;}});
 $("voicePreviewStop").addEventListener("click",async()=>{if(recording)await stopRecording("preview");});
-$("voicePreviewCancel").addEventListener("click",resetVoicePreview);
+$("voicePreviewCancel").addEventListener("click",async()=>{if(recording)await stopRecording(false);resetVoicePreview();});
 $("voicePreviewSend").addEventListener("click",async()=>{if(!pendingVoicePreview)return;const p=pendingVoicePreview;resetVoicePreview();await sendVoiceBlob(p.blob,p.ms,"chat");});
 $("postMic").addEventListener("click", () => { if (recording) stopRecording(true); else startRecording("post"); });
 $("recCancel").addEventListener("click", () => stopRecording(false));
