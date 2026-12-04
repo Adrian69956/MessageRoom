@@ -2176,7 +2176,8 @@ async function mrRunMessageSearch(){
  box.innerHTML='<div class="mr-extra-hint">Ищем…</div>';
  try{
   const ids=chats.filter(c=>!c.archived).map(c=>c.id);if(!ids.length){box.textContent="Нет доступных чатов";return;}
-  const {data,error}=await sb.from("messages").select("id,chat_id,sender_id,text,created_at,media_path,media_type,voice_path").in("chat_id",ids).ilike("text","%"+q.replace(/[%_\\]/g,"\\function stopApp() {")+"%").order("created_at",{ascending:false}).limit(60);
+  const term=q.replace(/[%,()\\\\]/g," ").trim();
+  const {data,error}=await sb.from("messages").select("id,chat_id,sender_id,text,created_at,media_path,media_type,voice_path").in("chat_id",ids).or("text.ilike.%"+term+"%,media_path.ilike.%"+term+"%").order("created_at",{ascending:false}).limit(60);
   if(error)throw error;box.innerHTML="";
   (data||[]).forEach(m=>{const c=chats.find(x=>x.id===m.chat_id);if(!c)return;const b=el("button","mr-extra-result");const title=el("strong","",chatTitle(c));const body=el("span","",m.text|| (m.media_path?"📎 Файл":m.voice_path?"🎤 Голосовое сообщение":"Вложение"));const date=el("small","",new Date(m.created_at).toLocaleString("ru-RU"));b.append(title,body,date);b.addEventListener("click",()=>{mrCloseModal("messageSearchModal");openChat(c.id);});box.append(b);});
   if(!data?.length)box.textContent="Ничего не найдено";
