@@ -1301,7 +1301,7 @@ function stopVideoNoteCamera() {
 function closeVideoNoteRecorder() {
   videoNoteAutoSend=false; videoNoteDiscard = true; stopVideoNoteCamera(); videoNoteBlob = null; videoNoteChunks = [];
   $("videoNoteModal").hidden = true;
-  $("videoNoteStart").hidden = false; $("videoNoteSend").hidden = true;
+  $("videoNoteStart").hidden = false; $("videoNoteStart").disabled=false; $("videoNoteStart").textContent="● Записать"; $("videoNoteSend").hidden = true;
   $("videoNoteStatus").textContent = "Камера выключена";
 }
 async function openVideoNoteRecorder() {
@@ -1321,7 +1321,7 @@ async function openVideoNoteRecorder() {
   }
 }
 $("videoNoteStart").addEventListener("click", () => {
-  if (videoNoteRecorder && videoNoteRecorder.state === "recording") { videoNoteRecorder.stop(); videoNoteRecorder = null; clearTimeout(videoNoteTimer); $("videoNoteStatus").textContent = "Обрабатываем кружок…"; return; }
+  if (videoNoteRecorder && videoNoteRecorder.state === "recording") { const recorder=videoNoteRecorder; clearTimeout(videoNoteTimer); $("videoNoteStart").disabled=true; $("videoNoteStart").textContent="● Записать ещё"; $("videoNoteStart").hidden=false; $("videoNoteSend").hidden=true; $("videoNoteStatus").textContent="Обрабатываем кружок…"; recorder.stop(); return; }
   if (!videoNoteStream) return;
   const types = ["video/webm;codecs=vp8,opus","video/webm","video/mp4"];
   const mime = types.find(x => MediaRecorder.isTypeSupported(x));
@@ -1332,11 +1332,11 @@ $("videoNoteStart").addEventListener("click", () => {
   videoNoteRecorder.addEventListener("stop", () => {
     if (videoNoteDiscard) return;
     const blob = new Blob(videoNoteChunks,{type:videoNoteRecorder?.mimeType || mime || "video/webm"});
-    if(blob.size){videoNoteBlob=blob;$("videoNoteStatus").textContent="Запись готова · "+Math.max(1,Math.round(blob.size/1024))+" КБ";$("videoNoteSend").hidden=false;} if(videoNoteAutoSend&&blob.size){videoNoteAutoSend=false;const f=new File([blob],"video-note-"+Date.now()+"."+(blob.type.includes("mp4")?"mp4":"webm"),{type:blob.type||"video/webm"});f._videoNote=true;uploadChatMedia(f).then(ok=>{if(ok)closeVideoNoteRecorder();});}
+    if(blob.size){videoNoteBlob=blob;$("videoNoteStatus").textContent="Запись готова · "+Math.max(1,Math.round(blob.size/1024))+" КБ";$("videoNoteSend").hidden=false;$("videoNoteStart").disabled=false;$("videoNoteStart").textContent="↻ Записать ещё";$("videoNoteStart").hidden=false;} if(videoNoteAutoSend&&blob.size){videoNoteAutoSend=false;const f=new File([blob],"video-note-"+Date.now()+"."+(blob.type.includes("mp4")?"mp4":"webm"),{type:blob.type||"video/webm"});f._videoNote=true;uploadChatMedia(f).then(ok=>{if(ok)closeVideoNoteRecorder();});}
     if(videoNoteStream)videoNoteStream.getTracks().forEach(t=>t.stop());
     videoNoteStream=null;$("videoNotePreview").srcObject=null;
   },{once:true});
-  videoNoteRecorder.start(250); $("videoNoteStart").hidden=false; $("videoNoteStart").textContent="■ Завершить";
+  videoNoteRecorder.start(250); $("videoNoteStart").hidden=false; $("videoNoteStart").disabled=false; $("videoNoteSend").hidden=true; $("videoNoteStart").textContent="■ Завершить";
   $("videoNoteStatus").textContent="● Идёт запись… 0:00";
   const started=Date.now();
   const tick=()=>{if(!videoNoteRecorder||videoNoteRecorder.state==="inactive")return;const sec=Math.floor((Date.now()-started)/1000);$("videoNoteStatus").textContent="● Идёт запись… "+Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");if(sec>=60){videoNoteRecorder.stop();videoNoteRecorder=null;return;}videoNoteTimer=setTimeout(tick,500);};tick();
@@ -2184,15 +2184,27 @@ async function mrRunMessageSearch(){
  }catch(e){box.textContent="Ошибка поиска: "+(e.message||"попробуйте ещё раз");}
 }
 $("messageSearchQuery").addEventListener("input",()=>{clearTimeout(mrSearchTimer);mrSearchTimer=setTimeout(mrRunMessageSearch,300);});
-const mrScheduleOpen=$("scheduleMessageOpen");
-if(mrScheduleOpen)mrScheduleOpen.addEventListener("click",()=>{
+function mrOpenScheduleMenu(){
  const c=currentChat();if(!c||!canWrite(c)){toast("Сначала откройте чат, где можно отправлять сообщения");return;}
  if(!input.value.trim()){toast("Сначала напишите сообщение");(richInput||input).focus();return;}
  const at=new Date(Date.now()+5*60000);at.setSeconds(0,0);
  $("scheduleMessageAt").value=new Date(at.getTime()-at.getTimezoneOffset()*60000).toISOString().slice(0,16);
  $("scheduleMessagePreview").textContent=input.value.trim().slice(0,500);
  mrOpenModal("scheduleMessageModal");
+}
+let mrSendHoldTimer=null,mrSendHoldFired=false,mrSendPointer=null;
+const mrSendButton=$("sendBtn");
+mrSendButton.addEventListener("pointerdown",e=>{
+ if(e.button!==undefined&&e.button!==0)return;
+ mrSendHoldFired=false;mrSendPointer=e.pointerId;
+ mrSendHoldTimer=setTimeout(()=>{mrSendHoldFired=true;mrOpenScheduleMenu();},550);
 });
+["pointerup","pointercancel","pointerleave"].forEach(type=>mrSendButton.addEventListener(type,e=>{
+ if(mrSendPointer!==null&&e.pointerId!==undefined&&e.pointerId!==mrSendPointer)return;
+ clearTimeout(mrSendHoldTimer);mrSendPointer=null;
+}));
+mrSendButton.addEventListener("contextmenu",e=>{e.preventDefault();mrSendHoldFired=true;mrOpenScheduleMenu();});
+mrSendButton.addEventListener("click",e=>{if(mrSendHoldFired){e.preventDefault();e.stopImmediatePropagation();mrSendHoldFired=false;}},true);
 $("scheduleMessageConfirm").addEventListener("click",()=>{
  const c=currentChat(),textValue=input.value.trim(),when=new Date($("scheduleMessageAt").value);
  if(!c||!textValue||!Number.isFinite(when.getTime())||when.getTime()<Date.now()+30000){toast("Выберите время хотя бы через 30 секунд");return;}
