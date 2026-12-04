@@ -565,6 +565,12 @@ const contactsList = $("contactsList"), contactsStatus = $("contactsStatus");
 const contactsPermissionPrompt=$("contactsPermissionPrompt"),contactsPopup=$("contactsPopupBackdrop");
 let contactRows=[],contactsGranted=false;
 const contactsStorageKey=()=> "mr-device-contacts:"+me.id;
+let contactsLoadedForUser=null;
+function mrRestoreContactsForSession(){
+ if(!me||contactsLoadedForUser===me.id)return;
+ contactsLoadedForUser=me.id;
+ try{contactRows=mrReadSavedContacts();if(contactRows.length){contactsPermissionPrompt.hidden=true;renderContacts(contactRows);}}catch(_){}
+}
 function mrNormalizePhone(value){
  let digits=String(value||"").replace(/\D/g,"");
  if(digits.startsWith("8")||digits.startsWith("7"))digits=digits.slice(1);
@@ -593,7 +599,9 @@ function showContactsPopup(panel){
  $("contactsLookupStatus").textContent="";$("contactsPopupTitle").textContent=panel==="email"?"Найти по почте":panel==="phone"?"Найти по номеру телефона":panel==="invite"?"Пригласить по ссылке":"Добавить контакт";
 }
 function hideContactsPopup(){contactsPopup.hidden=true;}
-$("contactsPlus").addEventListener("click",()=>showContactsPopup(""));
+$("contactsPlus").addEventListener("click",()=>{mrRestoreContactsForSession();showContactsPopup("");});
+const contactsRailButton=document.querySelector('.rail-btn[data-rail="scrContacts"]');
+if(contactsRailButton)contactsRailButton.addEventListener("click",mrRestoreContactsForSession);
 $("contactsPopupClose").addEventListener("click",hideContactsPopup);
 contactsPopup.addEventListener("click",e=>{if(e.target===contactsPopup)hideContactsPopup();});
 $("contactsFindEmail").addEventListener("click",()=>showContactsPopup("email"));
@@ -691,7 +699,7 @@ async function startChatWith(userId) {
   await loadAll();
   openChat(data);
 }
-try{contactRows=mrReadSavedContacts();if(contactRows.length)renderContacts(contactRows);}catch(_){}
+mrRestoreContactsForSession();
 
 // ---------- Открытый чат ----------
 function renderHeader() {
