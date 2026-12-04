@@ -1286,7 +1286,7 @@ async function uploadChatMedia(file, messageText) {
 
 
 // ---------- Круглые видеосообщения ----------
-let videoNoteStream = null, videoNoteRecorder = null, videoNoteChunks = [], videoNoteBlob = null, videoNoteTimer = null;
+let videoNoteStream = null, videoNoteRecorder = null, videoNoteChunks = [], videoNoteBlob = null, videoNoteTimer = null, videoNoteDiscard = false;
 function stopVideoNoteCamera() {
   clearTimeout(videoNoteTimer); videoNoteTimer = null;
   if (videoNoteRecorder && videoNoteRecorder.state !== "inactive") { try { videoNoteRecorder.stop(); } catch (e) {} }
@@ -1296,7 +1296,7 @@ function stopVideoNoteCamera() {
   const preview = $("videoNotePreview"); if (preview) { preview.pause(); preview.srcObject = null; }
 }
 function closeVideoNoteRecorder() {
-  stopVideoNoteCamera(); videoNoteBlob = null; videoNoteChunks = [];
+  videoNoteDiscard = true; stopVideoNoteCamera(); videoNoteBlob = null; videoNoteChunks = [];
   $("videoNoteModal").hidden = true;
   $("videoNoteStart").hidden = false; $("videoNoteSend").hidden = true;
   $("videoNoteStatus").textContent = "Камера выключена";
@@ -1304,6 +1304,7 @@ function closeVideoNoteRecorder() {
 async function openVideoNoteRecorder() {
   const chat = currentChat();
   if (!chat || !canWrite(chat)) { toast("В этом чате нельзя отправлять сообщения"); return; }
+  videoNoteDiscard = false; videoNoteBlob = null; videoNoteChunks = [];
   $("videoNoteModal").hidden = false;
   $("videoNoteStatus").textContent = "Подключаем камеру…";
   try {
@@ -1325,6 +1326,7 @@ $("videoNoteStart").addEventListener("click", () => {
   videoNoteChunks = [];
   videoNoteRecorder.addEventListener("dataavailable", e => { if(e.data?.size) videoNoteChunks.push(e.data); });
   videoNoteRecorder.addEventListener("stop", () => {
+    if (videoNoteDiscard) return;
     const blob = new Blob(videoNoteChunks,{type:videoNoteRecorder?.mimeType || mime || "video/webm"});
     if(blob.size){videoNoteBlob=blob;$("videoNoteStatus").textContent="Запись готова · "+Math.max(1,Math.round(blob.size/1024))+" КБ";$("videoNoteSend").hidden=false;}
     if(videoNoteStream)videoNoteStream.getTracks().forEach(t=>t.stop());
