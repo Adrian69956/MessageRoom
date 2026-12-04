@@ -431,6 +431,15 @@ async function handleSession(user) {
     return;
   }
   hideStatusScreen();
+  const { data: phoneState, error: phoneStateError } = await sb.functions.invoke("phone-verification", {
+    body: { action: "state" }
+  });
+  if (phoneStateError || !phoneState?.verified) {
+    showPhoneGate(user, prof);
+    const gateError = document.getElementById("phoneGateError");
+    if (phoneStateError && gateError) gateError.textContent = "Не удалось проверить статус номера. Попробуйте обновить страницу.";
+    return;
+  }
   if (!prof.username) {            // юзернейм обязателен
     pendingUser = user;
     pendingProfile = prof;
