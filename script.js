@@ -669,25 +669,11 @@ async function mrProcessDeviceContacts(picked){
  hideContactsPopup();contactsStatus.textContent="Импортировано: "+rows.length+" · в MessageRoom: "+registered+" · не найдены или недоступны по настройкам приватности: "+(rows.length-registered);
 }
 async function requestDeviceContacts(){
- if(!navigator.contacts||typeof navigator.contacts.select!=="function"){contactsStatus.textContent="Браузер не поддерживает выбор контактов. Загрузите файл .vcf из адресной книги телефона или компьютера.";return;}
+ if(!navigator.contacts||typeof navigator.contacts.select!=="function"){contactsStatus.textContent="Этот браузер не поддерживает выбор контактов устройства.";return;}
  try{const picked=await navigator.contacts.select(["name","email","tel"],{multiple:true});contactsGranted=true;await mrProcessDeviceContacts(picked);}
  catch(e){contactsStatus.textContent=e.name==="AbortError"?"Доступ не предоставлен. Нажмите «Выбрать контакты», чтобы попробовать снова.":"Не удалось получить контакты.";}
 }
 $("contactsPermission").addEventListener("click",requestDeviceContacts);
-$("contactsImportOpen").addEventListener("click",requestDeviceContacts);
-$("contactsVcfFile").addEventListener("change",async e=>{
- const file=e.target.files&&e.target.files[0];e.target.value="";if(!file)return;
- try{
-  const source=(await file.text()).replace(/\r?\n[ \t]/g,"");
-  const cards=source.split(/BEGIN:VCARD/i).slice(1).map(block=>block.split(/END:VCARD/i)[0]);
-  const rows=cards.map(block=>{
-   const read=key=>{const line=block.split(/\r?\n/).find(x=>new RegExp("^"+key+"(?:;[^:]*)?:","i").test(x));return line?line.slice(line.indexOf(":")+1).replace(/\\n/gi," ").replace(/\\,/g,",").replace(/\\;/g,";").trim():"";};
-   return {name:read("FN")||read("N")||"Контакт",email:read("EMAIL"),tel:read("TEL")};
-  }).filter(x=>x.name||x.email||x.tel);
-  if(!rows.length){contactsStatus.textContent="В файле .vcf не найдены контакты.";return;}
-  await mrProcessDeviceContacts(rows);
- }catch(err){contactsStatus.textContent="Не удалось прочитать файл контактов .vcf.";}
-});
 $("contactsSearch").addEventListener("input",()=>{
  const q=$("contactsSearch").value.trim().replace(/^@/,"").toLowerCase();
  if(!q){renderContacts(contactRows);return;}
@@ -2500,6 +2486,24 @@ $("createChatVisible").addEventListener("click",openCreateChooser);
 $("chooseCreateGroup").addEventListener("click",async()=>{resetCreateChat("group");showCreatePane("createGroupPeople");const {data,error}=await sb.from("profiles").select("id,display_name,username,avatar_url").neq("id",me.id).order("display_name").limit(100);if(!error&&data)renderCreateChatPeople(data);});
 $("chooseCreateChannel").addEventListener("click",()=>{resetCreateChat("channel");showCreatePane("createChannelDetails");});
 $("chooseAddByEmail").addEventListener("click",()=>{$("addByEmailInput").value="";$("addByEmailMessage").textContent="";$("addByEmailNext").disabled=true;showCreatePane("createByEmail");setTimeout(()=>$("addByEmailInput").focus(),50);});
+$("chooseAddByPhone").addEventListener("click",()=>{$("addByPhoneInput").value="+7";$("addByPhoneMessage").textContent="";$("addByPhoneNext").disabled=true;showCreatePane("createByPhone");setTimeout(()=>$("addByPhoneInput").focus(),50);});
+const addPhoneInput=$("addByPhoneInput"),addPhoneNext=$("addByPhoneNext");
+mrBindPhoneMask(addPhoneInput);
+addPhoneInput.addEventListener("input",()=>{addPhoneNext.disabled=!mrNormalizePhone(addPhoneInput.value).valid;$("addByPhoneMessage").textContent="";});
+addPhoneNext.addEventListener("click",async()=>{
+ const parsed=mrNormalizePhone(addPhoneInput.value);
+ if(!parsed.valid){$("addByPhoneMessage").textContent="Введите все 10 цифр номера после +7.";return;}
+ addPhoneNext.disabled=true;addPhoneNext.textContent="Поиск…";$("addByPhoneMessage").textContent="";
+ try{
+  const {data,error}=await sb.functions.invoke("phone-verification",{body:{action:"lookup",phone:parsed.normalized}});
+  if(error||data?.error)throw new Error(data?.error||error?.message||"Ошибка поиска");
+  if(!data?.found){$("addByPhoneMessage").textContent="Пользователь с таким номером не найден или скрыл номер в настройках приватности.";return;}
+  if(!data.canChat){$("addByPhoneMessage").textContent=data.message||"Пользователь не принимает новые чаты от вашего аккаунта.";return;}
+  closeCreateChat();await loadAll();openChat(data.chatId);
+ }catch(e){$("addByPhoneMessage").textContent=e.message||"Не удалось выполнить поиск по номеру.";}
+ finally{addPhoneNext.disabled=!mrNormalizePhone(addPhoneInput.value).valid;addPhoneNext.textContent="Найти";}
+});
+
 const addEmailInput=$("addByEmailInput"),addEmailNext=$("addByEmailNext");
 addEmailInput.addEventListener("input",()=>{const v=addEmailInput.value.trim();addEmailNext.disabled=!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);$("addByEmailMessage").textContent="";});
 addEmailNext.addEventListener("click",async()=>{const email=addEmailInput.value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))return;addEmailNext.disabled=true;addEmailNext.textContent="Поиск…";$("addByEmailMessage").textContent="";try{const {data,error}=await sb.rpc("start_private_chat_by_email",{p_email:email});if(error)throw error;if(!data){$("addByEmailMessage").textContent="Пользователь не найден";return;}closeCreateChat();await loadAll();openChat(data);}catch(e){$("addByEmailMessage").textContent=(e.message||"").includes("dm_not_allowed")?"Пользователь запретил новые личные сообщения":"Не удалось открыть чат. Попробуйте позже.";}finally{addEmailNext.disabled=!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(addEmailInput.value.trim());addEmailNext.textContent="Далее";}});
