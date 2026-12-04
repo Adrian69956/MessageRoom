@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MessageRoom</title>
-  <link rel="stylesheet" href="style.css?v=20261129-poll-fix-2">
+  <link rel="stylesheet" href="style.css?v=20261204-media-ui-1">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg?v=20261129-mr-logo-1">
   <link rel="apple-touch-icon" href="icon.svg?v=20261129-mr-logo-1">
@@ -391,6 +391,7 @@
         </div>
         <div class="emoji-panel" id="emojiPanel"></div>
         <section class="gif-sticker-panel" id="gifStickerPanel" aria-label="GIF и стикеры" hidden><div class="gif-sticker-head"><strong>GIF и стикеры</strong><button type="button" id="gifStickerClose" aria-label="Закрыть">×</button></div><nav class="gif-sticker-tabs"><button type="button" class="active" data-gs-tab="stickers">Стикеры</button><button type="button" data-gs-tab="gif">GIF по ссылке</button></nav><div id="stickerGrid" class="sticker-grid"></div><div id="gifLinkPane" class="gif-link-pane" hidden><p>Вставь прямую ссылку на GIF из Tenor или GIPHY — анимация появится прямо в чате.</p><input id="gifUrlInput" type="url" placeholder="https://media.tenor.com/.../tenor.gif"><button type="button" id="gifSendBtn" class="save-btn">Отправить GIF</button><a href="https://tenor.com/" target="_blank" rel="noopener noreferrer">Найти GIF в Tenor</a><a href="https://giphy.com/" target="_blank" rel="noopener noreferrer">Найти GIF в GIPHY</a></div></section>
+<div class="video-note-backdrop" id="videoNoteModal" hidden><section class="video-note-panel" role="dialog" aria-modal="true" aria-labelledby="videoNoteTitle"><header><strong id="videoNoteTitle">Видеосообщение</strong><button type="button" id="videoNoteClose" aria-label="Закрыть">×</button></header><video id="videoNotePreview" autoplay muted playsinline></video><div class="video-note-status" id="videoNoteStatus">Камера выключена</div><div class="video-note-actions"><button type="button" id="videoNoteCancel" class="link-btn">Отмена</button><button type="button" id="videoNoteStart" class="save-btn">● Записать</button><button type="button" id="videoNoteSend" class="save-btn" hidden>Отправить</button></div></section></div>
 <div class="poll-modal-backdrop" id="pollModal" hidden><section class="poll-modal" role="dialog" aria-modal="true" aria-labelledby="pollModalTitle"><header><strong id="pollModalTitle">Создать опрос</strong><button type="button" id="pollClose" aria-label="Закрыть">×</button></header><label class="poll-field">Вопрос<input id="pollQuestion" maxlength="180" placeholder="Задайте вопрос"></label><div class="poll-options-editor" id="pollOptionsEditor"><input class="poll-option-input" maxlength="90" placeholder="Вариант 1"><input class="poll-option-input" maxlength="90" placeholder="Вариант 2"></div><button type="button" class="poll-add-option" id="pollAddOption">＋ Добавить вариант</button><label class="poll-setting"><input type="checkbox" id="pollMultiple"> Несколько вариантов ответа</label><label class="poll-setting"><input type="checkbox" id="pollAnonymous" checked> Анонимный опрос</label><footer><button type="button" class="save-btn" id="pollCreate">Создать опрос</button></footer></section></div>
 <div class="poll-stats-backdrop" id="pollStatsModal" hidden><section class="poll-stats-modal" role="dialog" aria-modal="true" aria-labelledby="pollStatsTitle"><header><div><strong id="pollStatsTitle">Результаты опроса</strong><small id="pollStatsSubtitle"></small></div><button type="button" id="pollStatsClose" aria-label="Закрыть">×</button></header><div id="pollStatsContent"></div></section></div>
         <div class="rec-bar" id="recBar">
@@ -405,11 +406,12 @@
               <button class="icon-btn attach-trigger" id="attachBtn" type="button" title="Прикрепить" aria-label="Прикрепить"><svg class="ic" viewBox="0 0 24 24"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.82-2.82l8.49-8.48"/></svg></button>
               <div class="attach-menu" id="attachMenu" hidden>
                 <button type="button" data-attach-action="gallery"><span>▧</span>Галерея</button>
-                <button type="button" data-attach-action="files"><span>📎</span>Файлы</button>
+                <button type="button" data-attach-action="files"><span>📎</span>PDF и Word</button>
+                <button type="button" data-attach-action="video-note"><span>●</span>Видеосообщение</button>
                 <button type="button" data-attach-action="poll"><span>☷</span>Опрос</button>
               </div>
               <input id="chatMediaFile" class="media-native-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple>
-              <input id="chatDocumentFile" class="media-native-input" type="file" multiple>
+              <input id="chatDocumentFile" class="media-native-input" type="file" accept=".pdf,.doc,.docx,.odt,.rtf,.txt,.xls,.xlsx,.ppt,.pptx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,text/plain,application/rtf" multiple>
             </div>
             <button class="icon-btn" id="gifStickerBtn" title="GIF и стикеры" aria-label="GIF и стикеры">GIF</button>
             <button class="icon-btn" id="emojiBtn" title="Смайлики">
