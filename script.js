@@ -566,10 +566,23 @@ const contactsPermissionPrompt=$("contactsPermissionPrompt"),contactsPopup=$("co
 let contactRows=[],contactsGranted=false;
 const contactsStorageKey=()=> "mr-device-contacts:"+me.id;
 let contactsLoadedForUser=null;
-function mrRestoreContactsForSession(){
+async function mrRestoreContactsForSession(){
  if(!me||contactsLoadedForUser===me.id)return;
  contactsLoadedForUser=me.id;
  try{contactRows=mrReadSavedContacts();if(contactRows.length){contactsPermissionPrompt.hidden=true;renderContacts(contactRows);}}catch(_){}
+ try{
+  const {data:links,error:linksError}=await sb.from("user_contacts").select("contact_id").eq("owner_id",me.id);
+  if(linksError||!links?.length)return;
+  const ids=links.map(row=>row.contact_id).filter(Boolean);
+  if(!ids.length)return;
+  const {data:rows,error:profilesError}=await sb.from("profiles").select("id,display_name,username,avatar_url").in("id",ids);
+  if(profilesError||!rows)return;
+  rows.forEach(profile=>{profiles[profile.id]=profile;});
+  const merged=[...contactRows];
+  rows.forEach(profile=>{if(!merged.some(row=>row.user_id===profile.id))merged.push({user_id:profile.id,name:profile.display_name});});
+  contactRows=merged;
+  renderContacts(contactRows);
+ }catch(error){console.warn("Не удалось загрузить контакты из аккаунта",error);}
 }
 function mrNormalizePhone(value){
  let digits=String(value||"").replace(/\D/g,"");
