@@ -230,6 +230,10 @@ function showDeletionRequest(request){
 async function updateDeletionStatus(status){
   const request=selectedDeletionRequest;
   if(!request||request.status!=="pending")return;
+  if(status==="approved"&&!window.appStatus?.is_owner){
+    alert("Подтвердить удаление аккаунта может только владелец MessageRoom. Отклонить заявку может администратор.");
+    return;
+  }
   if(status==="approved"){
     if(!request.user_id){
       const {error}=await sb.rpc("admin_set_account_deletion_request_status",{p_request_id:request.request_id,p_status:"approved"});
