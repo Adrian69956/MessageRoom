@@ -1781,3 +1781,57 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 @media(max-width:600px){.mr-extra-modal{padding:10px}.mr-extra-modal>section{border-radius:16px;padding:14px}.story-reaction-bar{gap:4px}.story-reaction{padding:6px 7px}}
 
 .chat-header #messageSearchOpen{margin-left:auto;flex:0 0 38px;font-size:20px}.chat-header #headInfoBtn{flex:0 0 38px}
+
+/* Contact import and contact invitations */
+.contacts-import-button{display:block;margin-top:9px;padding:11px 14px;border:1px solid var(--border);border-radius:11px;text-align:center;color:var(--accent);font-weight:700;cursor:pointer}
+.contact-device-row{display:flex;align-items:center;gap:10px}
+.contact-device-row .chat-info{min-width:0;flex:1}
+.contact-device-row .chat-last{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.contact-invite-plus{width:35px;height:35px;flex:0 0 35px;border:0;border-radius:50%;background:var(--grad);color:#fff;font-size:23px;line-height:1;cursor:pointer}
+.contact-device-row:not(.is-registered){opacity:.92}
+
+/* Admin deletion requests */
+.admin-tabs{display:flex;gap:7px;margin:10px 0 16px;overflow-x:auto;padding-bottom:3px}
+.admin-tabs button{flex:0 0 auto;border:1px solid var(--border);border-radius:10px;padding:9px 12px;background:var(--bg-2);color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.admin-tabs button.active{background:var(--grad);border-color:transparent;color:#fff;font-weight:750}
+.admin-tab-badge{display:inline-flex;min-width:18px;justify-content:center;margin-left:4px;font-size:11px}
+.admin-deletion-list{display:grid;gap:7px;max-height:340px;overflow:auto}
+.admin-deletion-row{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;text-align:left;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--bg-2);color:var(--text);cursor:pointer}
+.admin-deletion-row strong{font-size:14px}
+.admin-deletion-row small{grid-column:1;overflow:hidden;text-overflow:ellipsis;color:var(--text-muted);font-size:11px}
+.admin-deletion-status{grid-column:2;grid-row:1/3;align-self:center;color:var(--text-muted);font-size:11px}
+.admin-deletion-row.pending{border-color:var(--accent)}
+.admin-deletion-detail{margin-top:15px;padding:14px;border:1px solid var(--border);border-radius:13px;background:var(--bg-2)}
+.admin-deletion-field{display:flex;justify-content:space-between;gap:14px;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px}
+.admin-deletion-field span{color:var(--text-muted)}
+.admin-deletion-field strong{text-align:right;overflow-wrap:anywhere}
+.admin-profile-link{border:0;background:transparent;color:var(--accent);font:inherit;font-weight:750;cursor:pointer}
+.admin-profile-link:disabled{color:var(--text-muted);cursor:default}
+.admin-deletion-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:15px}
+.admin-deletion-actions .save-btn{width:100%}
+.admin-profile-card{width:min(420px,94vw)}
+.admin-profile-avatar{width:76px;height:76px;display:grid;place-items:center;margin:4px auto 12px;border-radius:50%;background:var(--grad);color:white;font-size:28px;font-weight:800;overflow:hidden}
+.admin-profile-avatar img{width:100%;height:100%;object-fit:cover}
+#adminProfileContent{text-align:center}
+#adminProfileContent h3{margin:8px 0 2px}
+.admin-profile-handle,.admin-profile-created{color:var(--text-muted)}
+.admin-profile-bio,.admin-profile-status{overflow-wrap:anywhere;padding:8px 10px}
+.admin-profile-overlay{z-index:18000}
+
+/* Date picker for scheduled messages */
+.schedule-picker{padding:12px;border:1px solid var(--border,#ddd);border-radius:15px;background:var(--bg-2,#f7f8fa)}
+.schedule-calendar-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.schedule-calendar-head strong{text-transform:capitalize;font-size:14px}
+.schedule-calendar-head button{width:34px;height:34px;border:0;border-radius:10px;background:var(--bg,#fff);color:var(--text);font-size:23px;cursor:pointer}
+.schedule-weekdays,.schedule-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+.schedule-weekdays{margin-bottom:5px;color:var(--text-muted);font-size:11px;font-weight:700}
+.schedule-calendar-day{min-width:0;aspect-ratio:1;border:1px solid transparent;border-radius:10px;background:var(--bg,#fff);color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.schedule-calendar-day:hover:not(:disabled){border-color:var(--accent)}
+.schedule-calendar-day.today{box-shadow:inset 0 0 0 1px var(--accent)}
+.schedule-calendar-day.selected{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:800}
+.schedule-calendar-day:disabled{opacity:.28;cursor:not-allowed}
+.schedule-calendar-empty{aspect-ratio:1}
+.schedule-time-field{margin-top:13px}
+.schedule-date-summary{margin-top:9px;color:var(--text-muted);font-size:12px;text-transform:capitalize}
+#scheduleMessageTime{color:var(--text);font:inherit}
+@media(max-width:520px){.admin-deletion-actions{grid-template-columns:1fr}.admin-deletion-field{align-items:flex-start}.schedule-picker{padding:9px}.schedule-calendar-day{border-radius:8px}}
