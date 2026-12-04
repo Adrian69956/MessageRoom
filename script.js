@@ -592,6 +592,7 @@ function mrBindPhoneMask(field){
   try{field.setSelectionRange(pos,pos);}catch(_){}
  });
  field.addEventListener("keydown",e=>{if((e.key==="Backspace"||e.key==="Delete")&&(field.selectionStart||0)<=2&&(field.selectionEnd||0)<=2)e.preventDefault();});
+  if(!field.value)field.value="+7";
 }
 mrBindPhoneMask($("contactsPhone"));
 function showContactsPopup(panel){
@@ -612,7 +613,7 @@ function mrReadSavedContacts(){try{return JSON.parse(localStorage.getItem(contac
 function mrSaveDeviceContacts(rows){contactRows=rows;try{localStorage.setItem(contactsStorageKey(),JSON.stringify(rows));}catch(_){}}
 function mrInviteContact(person){
  const url=location.origin+location.pathname,name=person.name?String(person.name).trim():"";
- copyText("Привет"+(name?", "+name:"")+"! Приглашаю тебя в удобный мессенджер MessageRoom. Присоединяйся: "+url,"Контакт пока не зарегистрирован. Приглашение скопировано.");
+ copyText("Привет"+(name?", "+name:"")+"! Приглашаю тебя в удобный мессенджер MessageRoom. Присоединяйся: "+url,"Контакт не найден по номеру или почте. Приглашение скопировано.");
 }
 function renderContacts(rows){
  contactsList.innerHTML="";
@@ -623,7 +624,7 @@ function renderContacts(rows){
   const info=el("div","chat-info"),name=p.user_id?(profiles[p.user_id]?.display_name||p.name||"Пользователь"):(p.name||p.email||p.phone||"Контакт");
   info.append(el("div","chat-name",name));
   const details=[p.user_id&&profiles[p.user_id]?.username?"@"+profiles[p.user_id].username:"",p.email||"",p.phone||""].filter(Boolean).join(" · ");
-  info.append(el("div","chat-last",details||(p.user_id?"В MessageRoom":"Не зарегистрирован(а)")));item.append(info);
+  info.append(el("div","chat-last",details||(p.user_id?"В MessageRoom":"Не найден в MessageRoom")));item.append(info);
   if(p.user_id||p.chat_id){item.classList.add("is-registered");item.addEventListener("click",async()=>{if(p.chat_id){await loadAll();openChat(p.chat_id);}else startChatWith(p.user_id);});}
   else{const add=el("button","contact-invite-plus","+");add.type="button";add.title="Пригласить в MessageRoom";add.addEventListener("click",e=>{e.stopPropagation();mrInviteContact(p);});item.append(add);}
   contactsList.append(item);
@@ -647,7 +648,7 @@ async function mrProcessDeviceContacts(picked){
  await loadAll();rows.forEach(row=>{if(row.chat_id){const chat=chats.find(c=>c.id===row.chat_id),uid=chat&&otherUserId(chat);if(uid&&profiles[uid])row.user_id=uid;}});
  mrSaveDeviceContacts(rows);contactsPermissionPrompt.hidden=true;renderContacts(rows);
  const registered=rows.filter(x=>x.user_id||x.chat_id).length;
- contactsStatus.textContent="Импортировано: "+rows.length+" · в MessageRoom: "+registered+" · не зарегистрированы или недоступны по настройкам приватности: "+(rows.length-registered);
+ hideContactsPopup();contactsStatus.textContent="Импортировано: "+rows.length+" · в MessageRoom: "+registered+" · не найдены или недоступны по настройкам приватности: "+(rows.length-registered);
 }
 async function requestDeviceContacts(){
  if(!navigator.contacts||typeof navigator.contacts.select!=="function"){contactsStatus.textContent="Браузер не поддерживает выбор контактов. Загрузите файл .vcf из адресной книги телефона или компьютера.";return;}
@@ -655,6 +656,7 @@ async function requestDeviceContacts(){
  catch(e){contactsStatus.textContent=e.name==="AbortError"?"Доступ не предоставлен. Нажмите «Выбрать контакты», чтобы попробовать снова.":"Не удалось получить контакты.";}
 }
 $("contactsPermission").addEventListener("click",requestDeviceContacts);
+$("contactsImportOpen").addEventListener("click",requestDeviceContacts);
 $("contactsVcfFile").addEventListener("change",async e=>{
  const file=e.target.files&&e.target.files[0];e.target.value="";if(!file)return;
  try{
