@@ -158,8 +158,121 @@ document.getElementById("adminOpen").addEventListener("click", async () => {
   loadAdminStats();
   searchAdminUsers();
   loadStaffRoles();
+  selectAdminTab("users");
+  loadDeletionRequests();
 });
 document.getElementById("adminClose").addEventListener("click", () => adminOverlay.classList.remove("open"));
+
+const adminDeletionRequests=document.getElementById("adminDeletionRequests");
+const adminDeletionDetail=document.getElementById("adminDeletionDetail");
+const adminDeletionUserData=document.getElementById("adminDeletionUserData");
+const adminDeletionBadge=document.getElementById("adminDeletionBadge");
+let selectedDeletionRequest=null;
+let deletionRows=[];
+function selectAdminTab(tab){
+  document.querySelectorAll("[data-admin-tab]").forEach(button=>button.classList.toggle("active",button.dataset.adminTab===tab));
+  document.querySelectorAll("[data-admin-panel]").forEach(panel=>{panel.hidden=panel.dataset.adminPanel!==tab;});
+  if(tab==="deletion")loadDeletionRequests();
+}
+document.querySelectorAll("[data-admin-tab]").forEach(button=>button.addEventListener("click",()=>selectAdminTab(button.dataset.adminTab)));
+async function loadDeletionRequests(){
+  if(!adminDeletionRequests||!window.appStatus?.is_admin)return;
+  adminDeletionRequests.textContent="Загружаем заявки…";
+  const {data,error}=await sb.rpc("admin_list_account_deletion_requests");
+  if(error){adminDeletionRequests.textContent="Не удалось загрузить заявки: "+error.message;return;}
+  deletionRows=data||[];
+  const pending=deletionRows.filter(row=>row.status==="pending").length;
+  adminDeletionBadge.textContent=pending?String(pending):"";
+  adminDeletionRequests.innerHTML="";
+  if(!deletionRows.length){adminDeletionRequests.append(el("div","list-note","Заявок пока нет."));adminDeletionDetail.hidden=true;return;}
+  deletionRows.forEach(request=>{
+    const row=el("button","admin-deletion-row");
+    row.type="button";
+    const title=el("strong","",request.username?"@"+request.username:"Пользователь");
+    const meta=el("small","",(request.email||"Без почты")+" · "+new Date(request.created_at).toLocaleString("ru-RU"));
+    const status=el("span","admin-deletion-status",request.status==="pending"?"Ожидает":request.status==="approved"?"Удалён":"Отклонён");
+    row.append(title,meta,status);
+    row.classList.toggle("pending",request.status==="pending");
+    row.addEventListener("click",()=>showDeletionRequest(request));
+    adminDeletionRequests.append(row);
+  });
+  if(selectedDeletionRequest){
+    const updated=deletionRows.find(x=>x.request_id===selectedDeletionRequest.request_id);
+    if(updated)showDeletionRequest(updated);
+    else adminDeletionDetail.hidden=true;
+  }else adminDeletionDetail.hidden=true;
+}
+function showDeletionRequest(request){
+  selectedDeletionRequest=request;
+  adminDeletionDetail.hidden=false;
+  adminDeletionUserData.innerHTML="";
+  const addField=(label,value)=>{
+    const line=el("div","admin-deletion-field");
+    line.append(el("span","",label));
+    line.append(el("strong","",value||"Не указано"));
+    adminDeletionUserData.append(line);
+  };
+  const nickname=el("div","admin-deletion-field");
+  nickname.append(el("span","","Ник"));
+  const nickButton=el("button","admin-profile-link",request.username?"@"+request.username:"Профиль недоступен");
+  nickButton.type="button";
+  nickButton.disabled=!request.user_id;
+  if(request.user_id)nickButton.addEventListener("click",()=>openAdminUserProfile(request.user_id));
+  nickname.append(nickButton);adminDeletionUserData.append(nickname);
+  addField("Почта",request.email);
+  addField("Номер телефона",request.phone);
+  addField("Статус",request.status==="pending"?"Ожидает рассмотрения":request.status==="approved"?"Удалён":"Отклонён");
+  addField("Создано",new Date(request.created_at).toLocaleString("ru-RU"));
+  const pending=request.status==="pending";
+  document.getElementById("adminDeletionReject").disabled=!pending;
+  document.getElementById("adminDeletionApprove").disabled=!pending;
+}
+async function updateDeletionStatus(status){
+  const request=selectedDeletionRequest;
+  if(!request||request.status!=="pending")return;
+  if(status==="approved"){
+    if(!request.user_id){
+      const {error}=await sb.rpc("admin_set_account_deletion_request_status",{p_request_id:request.request_id,p_status:"approved"});
+      if(error){alert("Не удалось обновить заявку: "+error.message);return;}
+      selectedDeletionRequest=null;await loadDeletionRequests();return;
+    }
+    if(!confirm("Удалить аккаунт @"+(request.username||"пользователя")+"? Это действие необратимо."))return;
+    const {data,error}=await sb.functions.invoke("delete-account",{body:{targetUserId:request.user_id}});
+    if(error||!data?.success){alert("Не удалось удалить аккаунт: "+(data?.error||error?.message||"неизвестная ошибка"));return;}
+    const {error:statusError}=await sb.rpc("admin_set_account_deletion_request_status",{p_request_id:request.request_id,p_status:"approved"});
+    if(statusError){alert("Аккаунт удалён, но статус заявки не обновился: "+statusError.message);return;}
+  }else{
+    const {error}=await sb.rpc("admin_set_account_deletion_request_status",{p_request_id:request.request_id,p_status:"rejected"});
+    if(error){alert("Не удалось отклонить запрос: "+error.message);return;}
+  }
+  selectedDeletionRequest=null;
+  await loadDeletionRequests();await loadAdminStats();await searchAdminUsers();
+}
+document.getElementById("adminDeletionReject").addEventListener("click",()=>updateDeletionStatus("rejected"));
+document.getElementById("adminDeletionApprove").addEventListener("click",()=>updateDeletionStatus("approved"));
+async function openAdminUserProfile(userId){
+  let modal=document.getElementById("adminProfileModal");
+  if(!modal){
+    modal=document.createElement("div");modal.id="adminProfileModal";modal.className="overlay admin-profile-overlay";
+    modal.innerHTML='<section class="settings admin-profile-card"><div class="settings-head"><h2>Профиль пользователя</h2><button type="button" class="icon-btn" id="adminProfileClose" aria-label="Закрыть">×</button></div><div id="adminProfileContent"></div></section>';
+    document.body.append(modal);
+    modal.addEventListener("click",event=>{if(event.target===modal)modal.classList.remove("open");});
+    modal.querySelector("#adminProfileClose").addEventListener("click",()=>modal.classList.remove("open"));
+  }
+  const content=modal.querySelector("#adminProfileContent");content.textContent="Загружаем профиль…";modal.classList.add("open");
+  const {data,error}=await sb.from("profiles").select("id,display_name,username,avatar_url,bio,status,created_at").eq("id",userId).maybeSingle();
+  if(error||!data){content.textContent="Не удалось загрузить профиль пользователя.";return;}
+  content.innerHTML="";
+  const avatar=el("div","admin-profile-avatar",data.display_name?.slice(0,1)||"M");
+  if(data.avatar_url){const image=document.createElement("img");image.src=data.avatar_url;image.alt="";avatar.textContent="";avatar.append(image);}
+  const name=el("h3","",data.display_name||"Пользователь");
+  const handle=el("p","admin-profile-handle",data.username?"@"+data.username:"");
+  const bio=el("p","admin-profile-bio",data.bio||"Нет информации о себе");
+  content.append(avatar,name,handle);
+  if(data.status)content.append(el("p","admin-profile-status",data.status));
+  content.append(bio,el("small","admin-profile-created","В MessageRoom с "+new Date(data.created_at).toLocaleDateString("ru-RU")));
+}
+
 
 // ---------- Лента: кто может публиковать посты ----------
 postPolicySave.addEventListener("click", async () => {
