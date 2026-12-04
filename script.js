@@ -2168,7 +2168,10 @@ const mrOriginalCloseChat=closeChat;
 closeChat=function(){mrSaveDraft();mrOriginalCloseChat();};
 const mrOriginalSendMessage=sendMessage;
 sendMessage=async function(){await mrOriginalSendMessage();if(!input.value.trim()&&currentId&&me){const d=mrDrafts();delete d[me.id+":"+currentId];mrWriteStore(MR_DRAFT_KEY,d);}};
-$("sendBtn").addEventListener("click",event=>{event.stopImmediatePropagation();sendMessage();},true);
+$("sendBtn").addEventListener("click",event=>{
+ if(mrSendHoldFired){event.preventDefault();event.stopImmediatePropagation();mrSendHoldFired=false;return;}
+ event.stopImmediatePropagation();sendMessage();
+},true);
 const mrSearchOpen=$("messageSearchOpen");
 if(mrSearchOpen)mrSearchOpen.addEventListener("click",()=>{ $("messageSearchQuery").value="";$("messageSearchResults").innerHTML="";mrOpenModal("messageSearchModal");$("messageSearchQuery").focus();});
 async function mrRunMessageSearch(){
@@ -2204,7 +2207,7 @@ mrSendButton.addEventListener("pointerdown",e=>{
  clearTimeout(mrSendHoldTimer);mrSendPointer=null;
 }));
 mrSendButton.addEventListener("contextmenu",e=>{e.preventDefault();mrSendHoldFired=true;mrOpenScheduleMenu();});
-mrSendButton.addEventListener("click",e=>{if(mrSendHoldFired){e.preventDefault();e.stopImmediatePropagation();mrSendHoldFired=false;}},true);
+
 $("scheduleMessageConfirm").addEventListener("click",()=>{
  const c=currentChat(),textValue=input.value.trim(),when=new Date($("scheduleMessageAt").value);
  if(!c||!textValue||!Number.isFinite(when.getTime())||when.getTime()<Date.now()+30000){toast("Выберите время хотя бы через 30 секунд");return;}
