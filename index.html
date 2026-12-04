@@ -44,7 +44,7 @@
           <button class="create-chat-visible" id="createChatVisible" type="button" title="Создать группу или канал" aria-label="Создать группу или канал"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
         </div>
         <div class="stories-rail" id="storiesRail" aria-label="Истории"></div>
-        <nav class="chat-folders" id="chatFolders" aria-label="Фильтр чатов"><button type="button" class="chat-folder active" data-chat-folder="all">Все</button><button type="button" class="chat-folder" data-chat-folder="private">Личные</button><button type="button" class="chat-folder" data-chat-folder="group">Группы</button><button type="button" class="chat-folder" data-chat-folder="channel">Каналы</button><button type="button" class="chat-folder" data-chat-folder="unread">Непрочитанные</button></nav>
+        <nav class="chat-folders" id="chatFolders" aria-label="Папки чатов"><button type="button" class="chat-folder active" data-chat-folder="all">Все</button><div id="customFolderTabs" class="custom-folder-tabs"></div><button type="button" class="chat-folder-add" id="customFolderAdd" aria-label="Создать папку">＋</button></nav>
         <div class="chat-list" id="chatList"></div>
       </section>
 
@@ -406,12 +406,12 @@
               <button class="icon-btn attach-trigger" id="attachBtn" type="button" title="Прикрепить" aria-label="Прикрепить"><svg class="ic" viewBox="0 0 24 24"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.82-2.82l8.49-8.48"/></svg></button>
               <div class="attach-menu" id="attachMenu" hidden>
                 <button type="button" data-attach-action="gallery"><span>▧</span>Галерея</button>
-                <button type="button" data-attach-action="files"><span>📎</span>PDF и Word</button>
+                <button type="button" data-attach-action="files"><span>📎</span>Файлы</button>
                 <button type="button" data-attach-action="video-note"><span>●</span>Видеосообщение</button>
                 <button type="button" data-attach-action="poll"><span>☷</span>Опрос</button>
               </div>
               <input id="chatMediaFile" class="media-native-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime" multiple>
-              <input id="chatDocumentFile" class="media-native-input" type="file" accept=".pdf,.doc,.docx,.odt,.rtf,.txt,.xls,.xlsx,.ppt,.pptx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,text/plain,application/rtf" multiple>
+              <input id="chatDocumentFile" class="media-native-input" type="file" accept="*/*" multiple>
             </div>
             <button class="icon-btn" id="gifStickerBtn" title="GIF и стикеры" aria-label="GIF и стикеры">GIF</button>
             <button class="icon-btn" id="emojiBtn" title="Смайлики">
@@ -424,6 +424,7 @@
             <button class="icon-btn" id="micBtn" title="Голосовое сообщение">
               <svg class="ic" viewBox="0 0 24 24"><path d="M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"/><path d="M19 10v1a7 7 0 0 1-14 0v-1"/><line x1="12" x2="12" y1="18" y2="22"/></svg>
             </button>
+            <button class="icon-btn video-note-trigger" id="videoNoteBtn" type="button" title="Видеосообщение" aria-label="Видеосообщение"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button>
           </div>
           <button class="send-btn" id="sendBtn" title="Отправить">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>
@@ -801,5 +802,5 @@
   <script src="reports.js?v=20261129-inline-feed-1"></script>
   <script src="staff.js?v=20261129-inline-feed-1"></script>
   <script src="notices.js?v=staff-notice-16"></script>
-</body>
+<div class="custom-folder-backdrop" id="customFolderModal" hidden><section class="custom-folder-dialog" role="dialog" aria-modal="true" aria-labelledby="customFolderTitle"><header><strong id="customFolderTitle">Новая папка</strong><button type="button" id="customFolderClose">×</button></header><label class="custom-folder-name">Название папки<input id="customFolderName" maxlength="24" placeholder="Например, Работа"></label><label class="custom-folder-search">Поиск чатов<input id="customFolderSearch" type="search" placeholder="Введите название чата"></label><div id="customFolderChats" class="custom-folder-chats"></div><footer><button type="button" id="customFolderSave" class="save-btn">Создать папку</button></footer></section></div></body>
 </html>
