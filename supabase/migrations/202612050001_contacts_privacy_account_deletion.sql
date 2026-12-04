@@ -151,3 +151,30 @@ revoke all on function public.admin_list_account_deletion_requests() from public
 grant execute on function public.admin_list_account_deletion_requests() to authenticated;
 revoke all on function public.admin_set_account_deletion_request_status(uuid,text) from public;
 grant execute on function public.admin_set_account_deletion_request_status(uuid,text) to authenticated;
+
+create or replace function public.save_contact_by_email(p_email text)
+returns uuid
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare target_user uuid;
+begin
+  if auth.uid() is null then raise exception 'not authenticated'; end if;
+  if p_email is null or length(trim(p_email)) < 5 or position('@' in p_email) < 2 then
+    raise exception 'invalid_email';
+  end if;
+  select u.id into target_user
+  from auth.users u
+  where lower(u.email) = lower(trim(p_email))
+  limit 1;
+  if target_user is null then return null; end if;
+  if target_user = auth.uid() then raise exception 'cannot_add_self'; end if;
+  insert into public.user_contacts(owner_id, contact_id)
+  values (auth.uid(), target_user)
+  on conflict (owner_id, contact_id) do nothing;
+  return target_user;
+end;
+$function$;
+revoke all on function public.save_contact_by_email(text) from public;
+grant execute on function public.save_contact_by_email(text) to authenticated;
