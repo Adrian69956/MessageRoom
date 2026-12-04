@@ -188,6 +188,7 @@
           <div class="tg-list">
             <button class="tg-item" data-go="scrBlocked"><span class="ii c-red"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg></span>Заблокированные<span class="tg-value" id="blockedCount"></span></button>
           </div>
+          <div class="form"><div class="form-title">Активный сеанс</div><div id="currentSessionInfo" class="hint">Текущий браузер</div><button type="button" class="save-btn secondary" id="signOutOtherSessions">Завершить сеансы на других устройствах</button><div id="sessionsStatus" class="settings-msg" aria-live="polite"></div></div>
           <div class="settings-msg center" id="privMsg"></div>
         </div>
       </section>
@@ -426,6 +427,8 @@
             </button>
             <button class="icon-btn video-note-trigger" id="videoNoteBtn" type="button" title="Видеосообщение" aria-label="Видеосообщение"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3z"/></svg></button>
           </div>
+          <button class="icon-btn" id="messageSearchOpen" type="button" title="Поиск по сообщениям" aria-label="Поиск по сообщениям">⌕</button>
+          <button class="icon-btn" id="scheduleMessageOpen" type="button" title="Отложенная отправка" aria-label="Отложенная отправка">◷</button>
           <button class="send-btn" id="sendBtn" title="Отправить">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>
           </button>
@@ -793,6 +796,9 @@
   </div>
 
 <div class="custom-folder-backdrop" id="customFolderModal" hidden><section class="custom-folder-dialog" role="dialog" aria-modal="true" aria-labelledby="customFolderTitle"><header><strong id="customFolderTitle">Новая папка</strong><button type="button" id="customFolderClose">×</button></header><label class="custom-folder-name">Название папки<input id="customFolderName" maxlength="24" placeholder="Например, Работа"></label><label class="custom-folder-search">Поиск чатов<input id="customFolderSearch" type="search" placeholder="Введите название чата"></label><div id="customFolderChats" class="custom-folder-chats"></div><footer><button type="button" id="customFolderDelete" class="link-btn danger" hidden>Удалить папку</button><button type="button" id="customFolderSave" class="save-btn">Создать папку</button></footer></section></div><div class="voice-preview-backdrop" id="voicePreviewModal" hidden><section class="voice-preview-panel" role="dialog" aria-modal="true" aria-label="Голосовое сообщение"><strong>Голосовое сообщение</strong><div id="voicePreviewStatus">Нажмите «Записать», чтобы начать</div><audio id="voicePreviewAudio" controls hidden></audio><div class="voice-preview-actions"><button type="button" id="voicePreviewCancel" class="link-btn">Отмена</button><button type="button" id="voicePreviewStart" class="save-btn">● Записать</button><button type="button" id="voicePreviewStop" class="save-btn" hidden>Готово</button><button type="button" id="voicePreviewSend" class="save-btn" hidden>Отправить</button></div></section></div>
+
+  <div class="mr-extra-modal" id="messageSearchModal" aria-hidden="true"><section><header><strong>Поиск по сообщениям</strong><button type="button" data-extra-close="messageSearchModal">×</button></header><input id="messageSearchQuery" type="search" placeholder="Текст, файл или ссылка"><div class="mr-extra-hint">Поиск по сообщениям во всех доступных чатах</div><div id="messageSearchResults" class="mr-extra-results"></div></section></div>
+  <div class="mr-extra-modal" id="scheduleMessageModal" aria-hidden="true"><section><header><strong>Отложенная отправка</strong><button type="button" data-extra-close="scheduleMessageModal">×</button></header><p class="mr-extra-hint">Сообщение будет отправлено автоматически, когда сайт открыт и вы вошли в аккаунт.</p><label class="mr-extra-field">Дата и время<input type="datetime-local" id="scheduleMessageAt"></label><div id="scheduleMessagePreview" class="mr-extra-preview"></div><div class="mr-extra-actions"><button type="button" class="link-btn" data-extra-close="scheduleMessageModal">Отмена</button><button type="button" class="save-btn" id="scheduleMessageConfirm">Запланировать</button></div></section></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=1795780670"></script>
   <script src="auth.js?v=20261129-password-link-1"></script>
