@@ -46,8 +46,8 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "lookup") {
-      const rawPhone = String(body.phone || "").replace(/[^\\d+]/g, "");
-      if (!/^\\+7\\d{10}$/.test(rawPhone)) return json({ found: false });
+      const rawPhone = String(body.phone || "").replace(/[^\d+]/g, "");
+      if (!/^\+7\d{10}$/.test(rawPhone)) return json({ found: false });
       const { data: phoneRow, error: phoneError } = await db.from("user_private_phones")
         .select("user_id").eq("phone", rawPhone).maybeSingle();
       if (phoneError) throw phoneError;
