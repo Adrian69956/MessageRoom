@@ -45,7 +45,7 @@ Deno.serve(async (req: Request) => {
       return json({ verified: !!data, verified_at: data?.verified_at || null, phone: data?.phone || null });
     }
 
-    if (action === "lookup") {
+    if (action === "lookup" || action === "save-contact") {
       const rawPhone = String(body.phone || "").replace(/[^\d+]/g, "");
       if (!/^\+7\d{10}$/.test(rawPhone)) return json({ found: false });
       const { data: phoneRow, error: phoneError } = await db.from("user_private_phones")
@@ -67,6 +67,14 @@ Deno.serve(async (req: Request) => {
           .select("owner_id").eq("owner_id", targetUserId).eq("contact_id", userId).maybeSingle();
         if (contactError) throw contactError;
         if (!contactLink) return json({ found: false });
+      }
+
+      if (action === "save-contact") {
+        const { error: saveContactError } = await db.from("user_contacts").upsert({
+          owner_id: userId, contact_id: targetUserId
+        }, { onConflict: "owner_id,contact_id" });
+        if (saveContactError) throw saveContactError;
+        return json({ found: true, saved: true, userId: targetUserId });
       }
 
       const { data: chatId, error: chatError } = await authClient.rpc("start_private_chat", {
