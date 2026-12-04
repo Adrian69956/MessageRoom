@@ -51,15 +51,17 @@
       <section class="screen" id="scrContacts">
         <div class="contacts-head"><div class="screen-title">Контакты</div><button id="contactsPlus" class="icon-btn contacts-plus" type="button" aria-label="Добавить контакт">＋</button></div>
         <div class="contacts-tools"><input id="contactsSearch" type="search" placeholder="Найти контакт"></div>
-        <div id="contactsPermissionPrompt" class="contacts-permission-prompt"><div class="contacts-permission-icon">♙</div><strong>Разрешите доступ к контактам</strong><p>Так мы сможем найти знакомых, которые уже используют MessageRoom.</p><button type="button" id="contactsPermission" class="save-btn">Добавить контакты</button></div>
+        <div id="contactsPermissionPrompt" class="contacts-permission-prompt"><div class="contacts-permission-icon">♙</div><strong>Импортируйте контакты</strong><p>Разрешите выбор контактов на устройстве или загрузите файл контактов .vcf. Адресная книга целиком не отправляется на сервер.</p><button type="button" id="contactsPermission" class="save-btn">Выбрать контакты</button><label class="contacts-import-button" for="contactsVcfFile">Импортировать файл .vcf</label><input type="file" id="contactsVcfFile" accept=".vcf,text/vcard" hidden></div>
         <div id="contactsList" class="chat-list"></div><div class="settings-msg" id="contactsStatus" aria-live="polite"></div>
       </section>
       <div class="contacts-popup-backdrop" id="contactsPopupBackdrop" hidden>
         <div class="contacts-popup" role="dialog" aria-modal="true" aria-labelledby="contactsPopupTitle">
           <div class="contacts-popup-head"><strong id="contactsPopupTitle">Добавить контакт</strong><button type="button" id="contactsPopupClose" class="icon-btn" aria-label="Закрыть">×</button></div>
           <button type="button" class="contacts-popup-option" id="contactsFindEmail">Найти по почте</button>
+          <button type="button" class="contacts-popup-option" id="contactsFindPhone">Найти по номеру телефона</button>
           <button type="button" class="contacts-popup-option" id="contactsInviteOpen">Пригласить по ссылке</button>
           <div id="contactsEmailPanel" hidden><input id="contactsEmail" type="email" placeholder="Электронная почта"><button type="button" id="contactsEmailFind" class="save-btn">Найти</button></div>
+          <div id="contactsPhonePanel" hidden><label class="field"><span>Номер телефона</span><input id="contactsPhone" type="tel" inputmode="tel" maxlength="18" placeholder="+7 (___) ___-__-__" autocomplete="tel"></label><button type="button" id="contactsPhoneFind" class="save-btn">Найти</button><div class="settings-msg" id="contactsLookupStatus" aria-live="polite"></div></div>
           <div id="contactsInvitePanel" hidden><p>Отправьте эту ссылку, чтобы с вами могли связаться в MessageRoom.</p><input id="contactsInviteUrl" readonly><button type="button" id="contactsInviteCopy" class="save-btn">Скопировать ссылку</button></div>
         </div>
       </div>
@@ -152,16 +154,26 @@
           </div>
 
           <div class="form">
+            <div class="form-title">Номер телефона</div>
+            <div class="tg-row"><span class="ii plain">☎</span><div><div id="setCurrentPhone">Не подтверждён</div><div class="tg-sub">Текущий подтверждённый номер</div></div></div>
+            <label class="field"><span>Новый номер телефона</span><input type="tel" id="setPhone" inputmode="tel" maxlength="18" placeholder="+7 (___) ___-__-__" autocomplete="tel"></label>
+            <div class="hint">Новый номер вступит в силу только после подтверждения входящим звонком FlashCall.</div>
+            <div class="settings-msg" id="phoneMsg" aria-live="polite"></div>
+            <button class="save-btn secondary" id="savePhone">Изменить номер телефона</button>
+          </div>
+
+          <div class="form">
             <div class="form-title">Удаление аккаунта</div>
-            <div class="hint">Аккаунт, профиль, публикации, сообщения и связанные данные будут удалены без возможности восстановления. После этого можно будет зарегистрироваться заново.</div>
-            <button class="save-btn danger" id="deleteAccountBtn">Удалить аккаунт навсегда</button>
-            <div class="settings-msg" id="deleteAccountMsg"></div>
+            <div class="hint">Вы можете отправить запрос на удаление. Администратор рассмотрит его в панели управления; аккаунт не удаляется сразу.</div>
+            <button class="save-btn danger" id="requestDeleteAccountBtn">Создать запрос на удаление</button>
+            <div class="settings-msg" id="deleteAccountMsg" aria-live="polite"></div>
           </div>
 
           <div class="form">
             <div class="form-title">Пароль</div>
+            <label class="field"><span>Текущий пароль</span><input type="password" id="setCurrentPass" autocomplete="current-password"></label>
             <label class="field"><span>Новый пароль</span><input type="password" id="setPass" autocomplete="new-password"></label>
-            <label class="field"><span>Повторите пароль</span><input type="password" id="setPass2" autocomplete="new-password"></label>
+            <label class="field"><span>Повторите новый пароль</span><input type="password" id="setPass2" autocomplete="new-password"></label>
             <div class="settings-msg" id="passMsg"></div>
             <button class="save-btn secondary" id="savePass">Сменить пароль</button>
           </div>
@@ -183,7 +195,16 @@
           <div class="form">
             <div class="form-title">Кто может начать со мной новый чат</div>
             <label class="radio"><input type="radio" name="dmPriv" value="everyone"> Все</label>
+            <label class="radio"><input type="radio" name="dmPriv" value="contacts"> Мои контакты</label>
             <label class="radio"><input type="radio" name="dmPriv" value="nobody"> Никто</label>
+            <div class="hint">«Мои контакты» — только пользователи, которых вы добавили в список контактов.</div>
+          </div>
+          <div class="form">
+            <div class="form-title">Кто видит мой номер телефона</div>
+            <label class="radio"><input type="radio" name="phonePriv" value="everyone"> Все</label>
+            <label class="radio"><input type="radio" name="phonePriv" value="contacts"> Мои контакты</label>
+            <label class="radio"><input type="radio" name="phonePriv" value="nobody"> Никто</label>
+            <div class="hint">Если выбрано «Никто», поиск по номеру не найдёт ваш аккаунт. Режим «Мои контакты» разрешает поиск только тем, кто уже есть в вашем списке контактов.</div>
           </div>
           <div class="tg-list">
             <button class="tg-item" data-go="scrBlocked"><span class="ii c-red"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg></span>Заблокированные<span class="tg-value" id="blockedCount"></span></button>
@@ -597,19 +618,37 @@
         </button>
       </div>
       <div class="admin-stats" id="adminStats"></div>
+      <nav class="admin-tabs" aria-label="Разделы админ-панели">
+        <button type="button" class="active" data-admin-tab="users">Пользователи</button>
+        <button type="button" data-admin-tab="deletion">Запросы на удаление <span id="adminDeletionBadge" class="admin-tab-badge"></span></button>
+        <button type="button" data-admin-tab="other">Другое</button>
+      </nav>
 
-      <div class="settings-section">
+      <div class="settings-section" data-admin-panel="users">
         <div class="settings-title">Пользователи</div>
         <input type="text" id="adminSearch" placeholder="Имя, @юзернейм или почта">
         <div class="admin-users" id="adminUsers"></div>
       </div>
 
-      <div class="settings-section">
+      <div class="settings-section" data-admin-panel="deletion" id="adminDeletionPanel" hidden>
+        <div class="settings-title">Запросы на удаление аккаунта</div>
+        <div id="adminDeletionRequests" class="admin-deletion-list">Загрузка…</div>
+        <div id="adminDeletionDetail" class="admin-deletion-detail" hidden>
+          <div class="settings-title">Данные заявки</div>
+          <div id="adminDeletionUserData"></div>
+          <div class="admin-deletion-actions">
+            <button type="button" class="save-btn secondary" id="adminDeletionReject">Отклонить</button>
+            <button type="button" class="save-btn danger" id="adminDeletionApprove">Подтвердить удаление</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="settings-section" data-admin-panel="other">
         <div class="settings-title">Список сотрудников по ролям</div>
         <div class="admin-users" id="roleUsers"></div>
       </div>
 
-      <div class="settings-section">
+      <div class="settings-section" data-admin-panel="other">
         <div class="settings-title">Рассылка</div>
         <input type="text" id="bcSubject" placeholder="Заголовок (для push и почты)">
         <textarea id="bcText" placeholder="Текст уведомления" maxlength="4000"></textarea>
@@ -620,7 +659,7 @@
         <button class="save-btn" id="bcSend">Отправить</button>
       </div>
 
-      <div class="settings-section">
+      <div class="settings-section" data-admin-panel="other">
         <div class="settings-title">Лента: кто может публиковать посты</div>
         <select id="postPolicy">
           <option value="everyone">Все пользователи</option>
@@ -631,7 +670,7 @@
         <button class="save-btn" id="postPolicySave">Сохранить</button>
       </div>
 
-      <div class="settings-section">
+      <div class="settings-section" data-admin-panel="other">
         <div class="settings-title">Технический перерыв</div>
         <label class="check"><input type="checkbox" id="mtOn"> Сайт закрыт для всех, кроме меня</label>
         <textarea id="mtText" placeholder="Текст для пользователей"></textarea>
@@ -797,14 +836,23 @@
 <div class="custom-folder-backdrop" id="customFolderModal" hidden><section class="custom-folder-dialog" role="dialog" aria-modal="true" aria-labelledby="customFolderTitle"><header><strong id="customFolderTitle">Новая папка</strong><button type="button" id="customFolderClose">×</button></header><label class="custom-folder-name">Название папки<input id="customFolderName" maxlength="24" placeholder="Например, Работа"></label><label class="custom-folder-search">Поиск чатов<input id="customFolderSearch" type="search" placeholder="Введите название чата"></label><div id="customFolderChats" class="custom-folder-chats"></div><footer><button type="button" id="customFolderDelete" class="link-btn danger" hidden>Удалить папку</button><button type="button" id="customFolderSave" class="save-btn">Создать папку</button></footer></section></div><div class="voice-preview-backdrop" id="voicePreviewModal" hidden><section class="voice-preview-panel" role="dialog" aria-modal="true" aria-label="Голосовое сообщение"><strong>Голосовое сообщение</strong><div id="voicePreviewStatus">Нажмите «Записать», чтобы начать</div><audio id="voicePreviewAudio" controls hidden></audio><div class="voice-preview-actions"><button type="button" id="voicePreviewCancel" class="link-btn">Отмена</button><button type="button" id="voicePreviewStart" class="save-btn">● Записать</button><button type="button" id="voicePreviewStop" class="save-btn" hidden>Готово</button><button type="button" id="voicePreviewSend" class="save-btn" hidden>Отправить</button></div></section></div>
 
   <div class="mr-extra-modal" id="messageSearchModal" aria-hidden="true"><section><header><strong>Поиск по сообщениям</strong><button type="button" data-extra-close="messageSearchModal">×</button></header><input id="messageSearchQuery" type="search" placeholder="Текст, файл или ссылка"><div class="mr-extra-hint">Поиск по сообщениям во всех доступных чатах</div><div id="messageSearchResults" class="mr-extra-results"></div></section></div>
-  <div class="mr-extra-modal" id="scheduleMessageModal" aria-hidden="true"><section><header><strong>Отложенная отправка</strong><button type="button" data-extra-close="scheduleMessageModal">×</button></header><p class="mr-extra-hint">Сообщение будет отправлено автоматически, когда сайт открыт и вы вошли в аккаунт.</p><label class="mr-extra-field">Дата и время<input type="datetime-local" id="scheduleMessageAt"></label><div id="scheduleMessagePreview" class="mr-extra-preview"></div><div class="mr-extra-actions"><button type="button" class="link-btn" data-extra-close="scheduleMessageModal">Отмена</button><button type="button" class="save-btn" id="scheduleMessageConfirm">Запланировать</button></div></section></div>
+  <div class="mr-extra-modal" id="scheduleMessageModal" aria-hidden="true"><section><header><strong>Отложенная отправка</strong><button type="button" data-extra-close="scheduleMessageModal">×</button></header><p class="mr-extra-hint">Сообщение будет отправлено автоматически, когда сайт открыт и вы вошли в аккаунт.</p>
+    <div class="schedule-picker">
+      <div class="schedule-calendar-head"><button type="button" id="schedulePrevMonth" aria-label="Предыдущий месяц">‹</button><strong id="scheduleMonthLabel"></strong><button type="button" id="scheduleNextMonth" aria-label="Следующий месяц">›</button></div>
+      <div class="schedule-weekdays"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+      <div id="scheduleCalendarGrid" class="schedule-calendar-grid"></div>
+      <label class="mr-extra-field schedule-time-field">Время<input type="time" id="scheduleMessageTime" value="12:00"></label>
+      <div id="scheduleDateSummary" class="schedule-date-summary"></div>
+      <input type="hidden" id="scheduleMessageAt">
+    </div>
+    <div id="scheduleMessagePreview" class="mr-extra-preview"></div><div class="mr-extra-actions"><button type="button" class="link-btn" data-extra-close="scheduleMessageModal">Отмена</button><button type="button" class="save-btn" id="scheduleMessageConfirm">Запланировать</button></div></section></div>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=1795780670"></script>
-  <script src="auth.js?v=20261204-flashcall-mask-3"></script>
-  <script src="script.js?v=20261204-extras-2"></script>
+  <script src="auth.js?v=20261205-account-phone-1"></script>
+  <script src="script.js?v=20261205-contacts-calendar-1"></script>
   <script src="stories.js?v=20261204-extras-2"></script>
   <script src="push.js?v=1795780670"></script>
-  <script src="admin.js?v=creator-mobile-2"></script>
+  <script src="admin.js?v=20261205-deletion-requests-1"></script>
   <script src="reports.js?v=20261129-inline-feed-1"></script>
   <script src="staff.js?v=20261129-inline-feed-1"></script>
   <script src="notices.js?v=staff-notice-16"></script>
