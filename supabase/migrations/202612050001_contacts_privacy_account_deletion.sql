@@ -6,7 +6,7 @@ alter table public.profiles add constraint profiles_allow_dm_values
   check (allow_dm = any (array['everyone'::text, 'nobody'::text, 'contacts'::text]));
 alter table public.profiles drop constraint if exists profiles_phone_privacy_values;
 alter table public.profiles add constraint profiles_phone_privacy_values
-  check (phone_privacy = any (array['everyone'::text, 'nobody'::text, 'contacts'::text));
+  check (phone_privacy = any (array['everyone'::text, 'nobody'::text, 'contacts'::text]));
 
 create table if not exists public.user_contacts (
   owner_id uuid not null references auth.users(id) on delete cascade,
