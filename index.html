@@ -51,14 +51,13 @@
       <section class="screen" id="scrContacts">
         <div class="contacts-head"><div class="screen-title">Контакты</div><button id="contactsPlus" class="icon-btn contacts-plus" type="button" aria-label="Добавить контакт">＋</button></div>
         <div class="contacts-tools"><input id="contactsSearch" type="search" placeholder="Найти контакт"></div>
-        <div id="contactsPermissionPrompt" class="contacts-permission-prompt"><div class="contacts-permission-icon">♙</div><strong>Импортируйте контакты</strong><p>Разрешите выбор контактов на устройстве или загрузите файл контактов .vcf. Адресная книга целиком не отправляется на сервер.</p><button type="button" id="contactsPermission" class="save-btn">Выбрать контакты</button><label class="contacts-import-button" for="contactsVcfFile">Импортировать файл .vcf</label><input type="file" id="contactsVcfFile" accept=".vcf,text/vcard" hidden></div>
+        <div id="contactsPermissionPrompt" class="contacts-permission-prompt"><div class="contacts-permission-icon">♙</div><strong>Добавьте контакты с устройства</strong><p>Выберите нужные контакты в адресной книге. Адресная книга целиком не отправляется на сервер.</p><button type="button" id="contactsPermission" class="save-btn">Выбрать контакты</button></div>
         <div id="contactsList" class="chat-list"></div><div class="settings-msg" id="contactsStatus" aria-live="polite"></div>
       </section>
       <div class="contacts-popup-backdrop" id="contactsPopupBackdrop" hidden>
         <div class="contacts-popup" role="dialog" aria-modal="true" aria-labelledby="contactsPopupTitle">
           <div class="contacts-popup-head"><strong id="contactsPopupTitle">Добавить контакт</strong><button type="button" id="contactsPopupClose" class="icon-btn" aria-label="Закрыть">×</button></div>
-          <button type="button" class="contacts-popup-option" id="contactsImportOpen">Импортировать контакты устройства</button>
-          <label class="contacts-popup-option contacts-popup-file" for="contactsVcfFile">Импортировать файл .vcf</label>
+           
           <button type="button" class="contacts-popup-option" id="contactsFindEmail">Найти по почте</button>
           <button type="button" class="contacts-popup-option" id="contactsFindPhone">Найти по номеру телефона</button>
           <button type="button" class="contacts-popup-option" id="contactsInviteOpen">Пригласить по ссылке</button>
@@ -508,6 +507,7 @@
           <button type="button" id="chooseCreateGroup"><span class="create-choice-icon">👥</span><span><b>Создать группу</b><small>Общайтесь с друзьями</small></span><span>›</span></button>
           <button type="button" id="chooseCreateChannel"><span class="create-choice-icon">📢</span><span><b>Создать канал</b><small>Публикуйте новости и записи</small></span><span>›</span></button>
           <button type="button" id="chooseAddByEmail"><span class="create-choice-icon">✉️</span><span><b>Добавить по почте</b><small>Найти пользователя по email</small></span><span>›</span></button>
+          <button type="button" id="chooseAddByPhone"><span class="create-choice-icon">📱</span><span><b>Добавить по номеру</b><small>Найти пользователя по телефону</small></span><span>›</span></button>
         </div>
       </div>
       <div class="create-pane" id="createByEmail" hidden>
@@ -517,6 +517,14 @@
           <div class="settings-msg" id="addByEmailMessage" role="status"></div>
         </div>
         <footer class="create-footer"><button type="button" class="create-cancel" data-create-close>Отменить</button><button type="button" class="create-primary" id="addByEmailNext" disabled>Далее</button></footer>
+      </div>
+      <div class="create-pane" id="createByPhone" hidden>
+        <header class="create-header"><button type="button" class="create-back" data-create-back="chooser" aria-label="Назад">‹</button><h2>Добавить по номеру</h2><button type="button" class="create-close" data-create-close aria-label="Закрыть">×</button></header>
+        <div class="email-add-content">
+          <label class="field"><span>Введите номер телефона</span><input id="addByPhoneInput" type="tel" inputmode="tel" maxlength="18" placeholder="+7 (___) ___-__-__" autocomplete="tel"></label>
+          <div class="settings-msg" id="addByPhoneMessage" role="status"></div>
+        </div>
+        <footer class="create-footer"><button type="button" class="create-cancel" data-create-close>Отменить</button><button type="button" class="create-primary" id="addByPhoneNext" disabled>Найти</button></footer>
       </div>
       <div class="create-pane" id="createGroupPeople" hidden>
         <header class="create-header"><button type="button" class="create-back" data-create-back="chooser" aria-label="Назад">‹</button><h2>Добавить участников</h2><button type="button" class="create-close" data-create-close aria-label="Закрыть">×</button></header>
