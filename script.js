@@ -1735,10 +1735,10 @@ async function sendVoiceBlob(blob, ms, context) {
   addMessage(data, true);
 }
 
-let micHoldTimer=null,micPointer=null,micHoldActive=false,micStarted=false;
+let micHoldTimer=null,micPointer=null,micHoldActive=false,micStarted=false,micHoldReleased=false;
 function resetVoicePreview(){const a=$("voicePreviewAudio");a.pause();if(a.src.startsWith("blob:"))URL.revokeObjectURL(a.src);a.removeAttribute("src");a.hidden=true;pendingVoicePreview=null;$("voicePreviewStatus").textContent="Нажмите «Записать», чтобы начать";$("voicePreviewStart").hidden=false;$("voicePreviewStop").hidden=true;$("voicePreviewSend").hidden=true;$("voicePreviewModal").hidden=true;}
-$("micBtn").addEventListener("pointerdown",e=>{if(e.button!==undefined&&e.button!==0)return;e.preventDefault();micPointer=e.pointerId;micHoldActive=false;micStarted=false;micHoldTimer=setTimeout(async()=>{micHoldActive=true;await startRecording("chat");micStarted=!!recording;},220);});
-$("micBtn").addEventListener("pointerup",async e=>{if(micPointer!==e.pointerId)return;micPointer=null;clearTimeout(micHoldTimer);if(micHoldActive){if(micStarted&&recording)await stopRecording(true);}else{resetVoicePreview();$("voicePreviewModal").hidden=false;}});
+$("micBtn").addEventListener("pointerdown",e=>{if(e.button!==undefined&&e.button!==0)return;e.preventDefault();micPointer=e.pointerId;micHoldActive=false;micStarted=false;micHoldReleased=false;micHoldTimer=setTimeout(async()=>{micHoldActive=true;await startRecording("chat");micStarted=!!recording;if(micHoldReleased&&recording)await stopRecording(true);},220);});
+$("micBtn").addEventListener("pointerup",async e=>{if(micPointer!==e.pointerId)return;micPointer=null;clearTimeout(micHoldTimer);if(micHoldActive){micHoldReleased=true;if(micStarted&&recording)await stopRecording(true);}else{resetVoicePreview();$("voicePreviewModal").hidden=false;}});
 $("micBtn").addEventListener("pointercancel",async()=>{clearTimeout(micHoldTimer);micPointer=null;if(recording)await stopRecording(false);});
 $("voicePreviewStart").addEventListener("click",async()=>{resetVoicePreview();$("voicePreviewModal").hidden=false;$("voicePreviewStart").hidden=true;$("voicePreviewStop").hidden=false;$("voicePreviewStatus").textContent="Идёт запись…";await startRecording("chat");if(!recording){$("voicePreviewStart").hidden=false;$("voicePreviewStop").hidden=true;}});
 $("voicePreviewStop").addEventListener("click",async()=>{if(recording)await stopRecording("preview");});
