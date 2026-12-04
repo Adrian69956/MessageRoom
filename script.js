@@ -488,12 +488,19 @@ function saveCustomFolders(){try{localStorage.setItem("customChatFolders",JSON.s
 const chatFolders=$("chatFolders");renderCustomFolderTabs();
 if(chatFolders)chatFolders.addEventListener("click",e=>{const b=e.target.closest("[data-chat-folder]");if(!b)return;chatFolderFilter=b.dataset.chatFolder;chatFolders.querySelectorAll("[data-chat-folder]").forEach(x=>{x.classList.toggle("active",x===b);x.setAttribute("aria-pressed",x===b?"true":"false");});renderCustomFolderTabs();renderChatList();});
 
-function renderFolderChoices(){const q=$("customFolderSearch").value.trim().toLowerCase(),host=$("customFolderChats");host.innerHTML="";chats.filter(c=>!c.archived&&visibleInList(c)&&(!q||chatTitle(c).toLowerCase().includes(q))).forEach(c=>{const l=el("label","custom-folder-choice"),i=el("input");i.type="checkbox";i.value=c.id;l.append(i,el("span","",chatTitle(c)));host.append(l);});if(!host.children.length)host.append(el("div","list-note","Чаты не найдены"));}
-$("customFolderAdd").addEventListener("click",()=>{if(customChatFolders.length>=3){toast("Можно создать не больше трёх папок");return;}$("customFolderName").value="";$("customFolderSearch").value="";renderFolderChoices();$("customFolderModal").hidden=false;$("customFolderName").focus();});
-$("customFolderSearch").addEventListener("input",renderFolderChoices);
+let editingCustomFolderId=null;
+function renderFolderChoices(selected=[]){const q=$("customFolderSearch").value.trim().toLowerCase(),host=$("customFolderChats");host.innerHTML="";chats.filter(c=>!c.archived&&(!q||chatTitle(c).toLowerCase().includes(q))).forEach(c=>{const l=el("label","custom-folder-choice"),i=el("input");i.type="checkbox";i.value=c.id;i.checked=selected.includes(c.id);l.append(i,el("span","",chatTitle(c)+(c.pinned?" · Избранное":"")));host.append(l);});if(!host.children.length)host.append(el("div","list-note","Чаты не найдены"));}
+function openCustomFolderEditor(id){const f=customChatFolders.find(x=>x.id===id);if(!f)return;editingCustomFolderId=id;$("customFolderTitle").textContent="Настроить папку";$("customFolderName").value=f.name;$("customFolderSearch").value="";$("customFolderDelete").hidden=false;$("customFolderSave").textContent="Сохранить";renderFolderChoices(f.chatIds);$("customFolderModal").hidden=false;}
+$("customFolderAdd").addEventListener("click",()=>{if(customChatFolders.length>=3){toast("Можно создать не больше трёх папок");return;}editingCustomFolderId=null;$("customFolderTitle").textContent="Новая папка";$("customFolderName").value="";$("customFolderSearch").value="";$("customFolderDelete").hidden=true;$("customFolderSave").textContent="Создать папку";renderFolderChoices();$("customFolderModal").hidden=false;$("customFolderName").focus();});
+$("customFolderSearch").addEventListener("input",()=>{const f=customChatFolders.find(x=>x.id===editingCustomFolderId);renderFolderChoices(f?f.chatIds:[]);});
 $("customFolderClose").addEventListener("click",()=>$("customFolderModal").hidden=true);
 $("customFolderModal").addEventListener("click",e=>{if(e.target===$("customFolderModal"))$("customFolderModal").hidden=true;});
-$("customFolderSave").addEventListener("click",()=>{const name=$("customFolderName").value.trim(),ids=[...$("customFolderChats").querySelectorAll("input:checked")].map(x=>x.value);if(!name){toast("Введите название папки");return;}if(!ids.length){toast("Выберите хотя бы один чат");return;}const id="folder_"+(crypto.randomUUID?crypto.randomUUID():Date.now());customChatFolders.push({id,name,chatIds:ids});saveCustomFolders();chatFolderFilter=id;renderCustomFolderTabs();$("customFolderModal").hidden=true;renderChatList();});
+$("customFolderSave").addEventListener("click",()=>{const name=$("customFolderName").value.trim(),chosen=[...$("customFolderChats").querySelectorAll("input:checked")].map(x=>x.value);if(!name){toast("Введите название папки");return;}if(!chosen.length){toast("Выберите хотя бы один чат");return;}if(editingCustomFolderId){const f=customChatFolders.find(x=>x.id===editingCustomFolderId);if(f){f.name=name;f.chatIds=chosen;}}else{const id="folder_"+(crypto.randomUUID?crypto.randomUUID():Date.now());customChatFolders.push({id,name,chatIds:chosen});chatFolderFilter=id;}saveCustomFolders();renderCustomFolderTabs();$("customFolderModal").hidden=true;renderChatList();});
+$("customFolderDelete").addEventListener("click",()=>{if(!editingCustomFolderId)return;const id=editingCustomFolderId;if(!confirm("Удалить эту папку? Чаты не будут удалены."))return;customChatFolders=customChatFolders.filter(f=>f.id!==id);if(chatFolderFilter===id)chatFolderFilter="all";saveCustomFolders();renderCustomFolderTabs();$("customFolderModal").hidden=true;renderChatList();});
+let folderHoldTimer=null,folderHoldTarget=null;
+$("customFolderTabs").addEventListener("pointerdown",e=>{const b=e.target.closest("[data-chat-folder]");if(!b)return;folderHoldTarget=b;folderHoldTimer=setTimeout(()=>{folderHoldTimer=null;openCustomFolderEditor(b.dataset.chatFolder);},550);});
+["pointerup","pointercancel","pointerleave"].forEach(ev=>$("customFolderTabs").addEventListener(ev,()=>{if(folderHoldTimer)clearTimeout(folderHoldTimer);folderHoldTimer=null;}));
+$("customFolderTabs").addEventListener("contextmenu",e=>{const b=e.target.closest("[data-chat-folder]");if(!b)return;e.preventDefault();openCustomFolderEditor(b.dataset.chatFolder);});
 function renderChatList() {
   if (!me) return;
   const q = search.value.trim().toLowerCase().replace(/^@/, "");
@@ -1313,6 +1320,7 @@ async function openVideoNoteRecorder() {
   }
 }
 $("videoNoteStart").addEventListener("click", () => {
+  if (videoNoteRecorder && videoNoteRecorder.state === "recording") { videoNoteRecorder.stop(); videoNoteRecorder = null; clearTimeout(videoNoteTimer); $("videoNoteStatus").textContent = "Обрабатываем кружок…"; return; }
   if (!videoNoteStream) return;
   const types = ["video/webm;codecs=vp8,opus","video/webm","video/mp4"];
   const mime = types.find(x => MediaRecorder.isTypeSupported(x));
@@ -1327,7 +1335,7 @@ $("videoNoteStart").addEventListener("click", () => {
     if(videoNoteStream)videoNoteStream.getTracks().forEach(t=>t.stop());
     videoNoteStream=null;$("videoNotePreview").srcObject=null;
   },{once:true});
-  videoNoteRecorder.start(250); $("videoNoteStart").hidden=true;
+  videoNoteRecorder.start(250); $("videoNoteStart").hidden=false; $("videoNoteStart").textContent="■ Завершить";
   $("videoNoteStatus").textContent="● Идёт запись… 0:00";
   const started=Date.now();
   const tick=()=>{if(!videoNoteRecorder||videoNoteRecorder.state==="inactive")return;const sec=Math.floor((Date.now()-started)/1000);$("videoNoteStatus").textContent="● Идёт запись… "+Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0");if(sec>=60){videoNoteRecorder.stop();videoNoteRecorder=null;return;}videoNoteTimer=setTimeout(tick,500);};tick();
@@ -1415,11 +1423,16 @@ async function uploadChatDocument(file){
  if(file.size>25*1024*1024){toast("Файл слишком большой. Максимум 25 МБ");return;}
  const path=c.id+"/"+me.id+"/"+crypto.randomUUID()+"__"+safeMediaFilename(file.name);
  toast("Загружаю файл…");
- const up=await sb.storage.from("chat-media").upload(path,file,{contentType:file.type||"application/octet-stream",upsert:false});
- if(up.error){toast("Не удалось загрузить: "+up.error.message);return;}
+ let up;
+ try{up=await sb.storage.from("chat-media").upload(path,file,{contentType:file.type||"application/octet-stream",upsert:false});}
+ catch(error){toast("Ошибка загрузки файла: "+(error.message||"проверьте соединение"));return;}
+ if(up.error){toast("Не удалось загрузить файл: "+up.error.message);return;}
  const row={chat_id:c.id,text:null,media_path:path,media_type:"file",media_mime:file.type||"application/octet-stream",media_size:file.size};if(replyTo)row.reply_to=replyTo.id;
- const {data,error}=await sb.from("messages").insert(row).select().single();
- if(error){await sb.storage.from("chat-media").remove([path]);toast("Не удалось отправить: "+error.message);return;}addMessage(data,true);
+ let inserted;
+ try{inserted=await sb.from("messages").insert(row).select().single();}
+ catch(error){await sb.storage.from("chat-media").remove([path]);toast("Не удалось отправить файл: "+(error.message||error));return;}
+ const {data,error}=inserted;
+ if(error){await sb.storage.from("chat-media").remove([path]);toast("Не удалось отправить файл: "+error.message);return;}addMessage(data,true);
 }
 $("chatDocumentFile").addEventListener("change",async()=>{
  const files=[...($("chatDocumentFile").files||[])];$("chatDocumentFile").value="";
@@ -2148,6 +2161,7 @@ function stopApp() {
 
 // ===================== Левая колонка: экраны и меню =====================
 function showScreen(id) {
+  if (app.classList.contains("feed-mode")) { app.classList.remove("feed-mode"); const feed=$("feedScreen"); if(feed) feed.style.removeProperty("display"); $("railFeed").classList.remove("active"); }
   document.querySelectorAll("#left > .screen").forEach((s) => s.classList.toggle("active", s.id === id));
   document.querySelectorAll("#left .screen").forEach(s => { if (s.parentElement !== $("left")) s.classList.remove("active"); });
   const railId = id === "scrChats" || id === "scrContacts" || id === "scrArchive" ? id : "scrSettings";
