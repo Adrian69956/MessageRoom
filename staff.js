@@ -142,7 +142,7 @@
     detail.append(el("h4","","История ограничений"));
     (data.restrictions||[]).forEach(r=>{
       const line=el("div","restricted-user-history",({posts:"Публикации",comments:"Комментарии",media:"Медиа",chats:"Все чаты"}[r.type]||r.type)+" · "+r.reason+" · "+new Date(r.created_at).toLocaleString("ru-RU")+" — "+new Date(r.expires_at).toLocaleString("ru-RU")+(r.active?" · активно · осталось "+Math.max(0,Math.ceil((new Date(r.expires_at).getTime()-Date.now())/3600000))+" ч.":r.revoked_at?" · снято":" · истекло"));
-      if(r.active){
+      if(r.active && (window.appStatus?.is_owner || r.created_by===me.id)){
         const revoke=el("button","link-btn danger","Снять ограничение");revoke.type="button";
         revoke.addEventListener("click",async()=>{if(!confirm("Снять это ограничение?"))return;revoke.disabled=true;const {error}=await sb.rpc("admin_revoke_restriction",{target_restriction:r.id});if(error){revoke.disabled=false;toast("Не удалось снять: "+error.message);return;}toast("Ограничение снято");loadRestrictedUsers();loadRestrictedUserDetail(userId);});
         line.append(revoke);
