@@ -104,7 +104,7 @@
   $id("railStaff").addEventListener("click",()=>openStaffAction());
 
   function categoryLabel(cat) {
-    return ({complaint:"Жалоба",appeal:"Апелляция",question:"Вопрос",bug:"Ошибка",other:"Другое"})[cat]||cat;
+    return ({complaint:"Жалобы",appeal:"Апелляция",question:"Вопрос",bug:"Ошибка",other:"Другое"})[cat]||cat;
   }
   function ticketStatus(status){return status==="closed"?"Закрыто":"Открыто";}
   function supportHomeView(){
@@ -139,7 +139,7 @@
     if(panel)panel.style.display="block";
   }
   function supportStaffView(){
-    $id("supportTitle").textContent="Обращения";
+    $id("supportTitle").textContent="Центр обращений";
     $id("supportUserView").style.display="none";
     $id("supportStaffView").style.display="block";
     const primary=$id("supportCategoryTabs"),sub=ensureSupportSubnav();
