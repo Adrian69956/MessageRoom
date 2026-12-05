@@ -1942,3 +1942,20 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .chat-inline-search-result span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .chat-inline-search-result small,.chat-inline-search-hint{font-size:12px;color:var(--text-muted)}
 .message.search-result-highlight{outline:3px solid var(--accent);outline-offset:3px}
+
+
+/* Consistent opaque surfaces for secondary menus, pickers and add/invite dialogs. */
+.profile-more-menu,.mr-folder-picker-panel,.mr-report-panel,.contacts-popup,.contacts-popup-option,
+.mr-extra-modal>section,.mr-extra-result,.custom-folder-dialog,.custom-folder-choice,
+.chat-settings-dialog,.chat-settings-overlay .chat-settings-dialog{
+ background:var(--bg,#fff);color:var(--text);opacity:1;backdrop-filter:none
+}
+.mr-folder-picker-panel .tg-item,.contacts-popup-option,.mr-extra-result,
+.custom-folder-choice,.admin-user-chat-row,.admin-deletion-row{
+ background:var(--bg-2,#f3f4f6);color:var(--text);border:1px solid var(--border);opacity:1
+}
+.mr-folder-picker-panel .tg-item:hover,.contacts-popup-option:hover,.mr-extra-result:hover,
+.custom-folder-choice:hover,.admin-user-chat-row:hover,.admin-deletion-row:hover{
+ background:var(--hover,#e9edf3);border-color:var(--accent)
+}
+.contacts-popup-backdrop{background:#0008}
