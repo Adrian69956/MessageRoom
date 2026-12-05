@@ -276,18 +276,34 @@ function pollStatsFor(poll,votes){
 function renderPollMessage(target,message,chat){
  const poll=parsePollMessage(message.text);if(!poll){target.textContent="Опрос недоступен";return;}
  const wrap=el("section","chat-poll");
- const title=el("strong","chat-poll-question",poll.question);wrap.append(title);
+ const heading=el("div","chat-poll-heading");
+ const icon=el("span","chat-poll-icon","▤");
+ const headingText=el("div","chat-poll-heading-copy");
+ headingText.append(el("span","chat-poll-kicker","ГОЛОСОВАНИЕ"),el("strong","chat-poll-question",poll.question));
+ heading.append(icon,headingText);wrap.append(heading);
  const cached=pollVoteCache.get(message.id)||[];
  const myVotes=cached.filter(v=>v.user_id===me.id).map(v=>v.option_index);
  const {counts,total}=pollStatsFor(poll,cached);
+ const meta=el("div","chat-poll-meta");
+ meta.append(el("span","chat-poll-chip",poll.multiple?"Можно выбрать несколько":"Один вариант"));
+ meta.append(el("span","chat-poll-chip",poll.anonymous?"Анонимный опрос":"Публичный опрос"));
+ wrap.append(meta);
  poll.options.forEach((option,i)=>{
   const count=counts[i]||0,percent=total?Math.round(count/total*100):0,chosen=myVotes.includes(i);
   const line=el("button","poll-vote-option"+(chosen?" selected":""),"");line.type="button";line.disabled=poll.closed===true;
-  const top=el("span","poll-option-top");top.append(el("span","poll-option-label",option),el("b","poll-option-count",count+" · "+percent+"%"));line.append(top);
+  const top=el("span","poll-option-top");
+  const label=el("span","poll-option-label",option);
+  const result=el("span","poll-option-result");
+  if(chosen)result.append(el("span","poll-selected-mark","✓"));
+  result.append(el("b","poll-option-count",count+" · "+percent+"%"));
+  top.append(label,result);line.append(top);
   const bar=el("span","poll-result-track");const fill=el("i","poll-result-fill");fill.style.width=percent+"%";bar.append(fill);line.append(bar);
   line.addEventListener("click",()=>voteInPoll(message,poll,i,chat));wrap.append(line);
  });
- const foot=el("button","poll-foot poll-stats-open",total+" голосов · Посмотреть результаты");foot.type="button";foot.addEventListener("click",()=>openPollStats(message,poll));wrap.append(foot);
+ const foot=el("button","poll-foot poll-stats-open","");
+ foot.type="button";
+ foot.append(el("span","poll-total-votes",total+" "+(total===1?"голос":total>=2&&total<=4?"голоса":"голосов")),el("span","poll-view-results","Результаты →"));
+ foot.addEventListener("click",()=>openPollStats(message,poll));wrap.append(foot);
  target.append(wrap);
  if(!pollVoteCache.has(message.id)){
   fetchPollVotes(message.id).then(votes=>{if(votes&&currentId===chat.id){renderMessages();}});
@@ -2941,7 +2957,7 @@ function openChatSettings(c) {
   dialog.innerHTML = '<div class="chat-settings-top"><div><span class="chat-settings-kicker">УПРАВЛЕНИЕ</span><h2>Настройки '+(c.type==="channel"?"канала":"чата")+'</h2></div><button type="button" class="chat-settings-close" id="csClose" aria-label="Закрыть">×</button></div>'+
     '<label>Название</label><input id="csTitle" maxlength="80">'+
     '<label>Описание</label><textarea id="csDescription" maxlength="1000"></textarea>'+
-    '<label>Тип чата</label><select id="csVisibility"><option value="private">Приватный</option><option value="public">Публичный</option></select>'+
+    '<label>' +(c.type==="channel"?"Тип канала":"Тип чата") + '</label><select id="csVisibility"><option value="private">Приватный</option><option value="public">Публичный</option></select>'+
     (c.type==="channel"?'<label>Юзернейм (смена раз в 14 дней)</label><input id="csUsername" maxlength="32" placeholder="username">':"")+
     '<label class="setting-check"><input id="csApproval" type="checkbox"> Принимать '+(c.type==="channel"?"подписчиков":"участников")+' только по заявке</label>'+
     '<label class="setting-check"><input id="csHistory" type="checkbox"> Показывать историю новым '+(c.type==="channel"?"подписчикам":"участникам")+'</label>'+
