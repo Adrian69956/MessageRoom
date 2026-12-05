@@ -190,7 +190,7 @@
       return;
     }
     if(root==="verification" && isOwner()){
-      const accountsButton=addSub("Аккаунты",()=>openProfileVerificationQueue(),true);accountsButton.dataset.verificationSection="accounts";
+      const accountsButton=addSub("Заявки на галочку",()=>openProfileVerificationQueue(),true);accountsButton.dataset.verificationSection="accounts";
       const verificationChannelsButton=addSub("Каналы",()=>openChannelVerificationQueue());verificationChannelsButton.dataset.verificationSection="channels";
       openProfileVerificationQueue();
       return;
