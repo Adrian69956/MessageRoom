@@ -630,7 +630,7 @@ function mrInviteContact(person){
 }
 function renderContacts(rows){
  contactsList.innerHTML="";
- if(!rows.length){contactsList.append(el("div","list-note","Контактов пока нет. Импортируйте адресную книгу или найдите человека по почте или номеру."));return;}
+ if(!rows.length){contactsList.append(el("div","list-note","Контактов пока нет. Нажмите ＋, чтобы добавить человека по электронной почте или номеру телефона."));return;}
  rows.forEach(p=>{
   const item=el("div","chat-item contact-device-row");
   item.append(makeAvatar(p.user_id?profiles[p.user_id]:{display_name:p.name||"Контакт",id:p.name||p.email||p.phone},""));
@@ -669,7 +669,7 @@ async function mrProcessDeviceContacts(picked){
  hideContactsPopup();contactsStatus.textContent="Импортировано: "+rows.length+" · в MessageRoom: "+registered+" · не найдены или недоступны по настройкам приватности: "+(rows.length-registered);
 }
 async function requestDeviceContacts(){
- if(!navigator.contacts||typeof navigator.contacts.select!=="function"){contactsStatus.textContent="Этот браузер не поддерживает выбор контактов устройства.";return;}
+ if(!navigator.contacts||typeof navigator.contacts.select!=="function"){contactsStatus.textContent="Автоматический доступ к адресной книге недоступен в этом приложении. Нажмите ＋ и добавьте контакт по почте или телефону.";return;}
  try{const picked=await navigator.contacts.select(["name","email","tel"],{multiple:true});contactsGranted=true;await mrProcessDeviceContacts(picked);}
  catch(e){contactsStatus.textContent=e.name==="AbortError"?"Доступ не предоставлен. Нажмите «Выбрать контакты», чтобы попробовать снова.":"Не удалось получить контакты.";}
 }
@@ -679,24 +679,46 @@ $("contactsSearch").addEventListener("input",()=>{
  if(!q){renderContacts(contactRows);return;}
  renderContacts(contactRows.filter(p=>(p.name||"").toLowerCase().includes(q)||(p.email||"").toLowerCase().includes(q)||(p.phone||"").includes(q)||(p.user_id&&((profiles[p.user_id]?.display_name||"").toLowerCase().includes(q)||(profiles[p.user_id]?.username||"").toLowerCase().includes(q)))));
 });
+async function mrAddRegisteredContact(userId, details){
+ if(!userId)throw new Error("Пользователь не найден.");
+ const {data,error}=await sb.from("profiles").select("id,display_name,username,avatar_url").eq("id",userId).maybeSingle();
+ if(error)throw error;
+ if(!data)throw new Error("Профиль пользователя не найден.");
+ profiles[data.id]=data;
+ const row={user_id:data.id,name:details?.name||data.display_name||"Контакт",email:details?.email||"",phone:details?.phone||""};
+ const next=contactRows.filter(x=>x.user_id!==row.user_id);
+ next.push(row);mrSaveDeviceContacts(next);contactsPermissionPrompt.hidden=true;renderContacts(contactRows);
+ return row;
+}
 $("contactsEmailFind").addEventListener("click",async()=>{
  const email=$("contactsEmail").value.trim().toLowerCase();
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){$("contactsLookupStatus").textContent="Введите корректный email.";return;}
- const b=$("contactsEmailFind");b.disabled=true;
- try{const {data,error}=await sb.rpc("start_private_chat_by_email",{p_email:email});if(error)throw error;if(!data){$("contactsLookupStatus").textContent="Пользователь с такой почтой не найден.";return;}hideContactsPopup();await loadAll();openChat(data);}
- catch(e){$("contactsLookupStatus").textContent="Не удалось открыть чат. Проверьте адрес или настройки приватности.";}
- finally{b.disabled=false;}
+ const b=$("contactsEmailFind");b.disabled=true;b.textContent="Добавляем…";
+ try{
+  const {data,error}=await sb.rpc("save_contact_by_email",{p_email:email});
+  if(error)throw error;
+  if(!data){$("contactsLookupStatus").textContent="Пользователь с такой почтой не найден.";return;}
+  await mrAddRegisteredContact(data,{email});
+  $("contactsLookupStatus").textContent="Контакт добавлен в ваш список.";
+  hideContactsPopup();toast("Контакт добавлен");
+ }catch(e){
+  const msg=String(e?.message||"");
+  $("contactsLookupStatus").textContent=msg.includes("cannot_add_self")?"Нельзя добавить самого себя.":msg.includes("not authenticated")?"Войдите в аккаунт и повторите попытку.":"Не удалось сохранить контакт. Проверьте почту и попробуйте ещё раз.";
+ }finally{b.disabled=false;b.textContent="Найти";}
 });
 $("contactsPhoneFind").addEventListener("click",async()=>{
  const parsed=mrNormalizePhone($("contactsPhone").value);
  if(!parsed.valid){$("contactsLookupStatus").textContent="Введите все 10 цифр номера после +7.";return;}
- const b=$("contactsPhoneFind");b.disabled=true;
- try{const {data,error}=await sb.functions.invoke("phone-verification",{body:{action:"lookup",phone:parsed.normalized}});if(error||data?.error)throw new Error(data?.error||error?.message||"Ошибка поиска");
-  if(!data?.found){$("contactsLookupStatus").textContent="Пользователь с таким номером не найден.";return;}
-  if(!data.canChat){$("contactsLookupStatus").textContent=data.message||"Пользователь не принимает новые чаты от вашего аккаунта.";return;}
-  hideContactsPopup();await loadAll();openChat(data.chatId);
- }catch(e){$("contactsLookupStatus").textContent=e.message||"Не удалось выполнить поиск по номеру.";}
- finally{b.disabled=false;}
+ const b=$("contactsPhoneFind");b.disabled=true;b.textContent="Добавляем…";
+ try{
+  const {data,error}=await sb.functions.invoke("phone-verification",{body:{action:"save-contact",phone:parsed.normalized}});
+  if(error||data?.error)throw new Error(data?.error||error?.message||"Ошибка поиска");
+  if(!data?.found||!data?.saved||!data?.userId){$("contactsLookupStatus").textContent="Пользователь с таким номером не найден или запретил поиск по номеру.";return;}
+  await mrAddRegisteredContact(data.userId,{phone:parsed.normalized});
+  $("contactsLookupStatus").textContent="Контакт добавлен в ваш список.";
+  hideContactsPopup();toast("Контакт добавлен");
+ }catch(e){$("contactsLookupStatus").textContent=e.message||"Не удалось сохранить контакт. Попробуйте ещё раз.";}
+ finally{b.disabled=false;b.textContent="Найти";}
 });
 async function startChatWith(userId) {
   const { data, error } = await sb.rpc("start_private_chat", { other_user: userId });
