@@ -63,7 +63,7 @@ function userRow(u) {
       + (u.last_sign_in_at ? " · вход: " + new Date(u.last_sign_in_at).toLocaleDateString("ru-RU") : ""))
   );
   row.append(info);
-  if (window.appStatus?.is_owner && u.id !== me.id) {
+  if (window.appStatus?.is_owner) {
     sb.from("profiles").select("verified_until").eq("id", u.id).maybeSingle().then(({data}) => {
       if (!data?.verified_until || new Date(data.verified_until).getTime() <= Date.now()) return;
       const revoke = el("button", "admin-ban danger", "Снять галочку");
