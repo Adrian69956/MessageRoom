@@ -3066,12 +3066,8 @@ function refreshInfo() {
     acts.append(infoAction(ICONS.trash,"Удалить "+(c.type==="channel"?"канал":"группу")+" для всех",()=>deleteChatForEveryone(c),true));
   }
   if (["group","channel"].includes(c.type)) acts.append(infoAction(ICONS.info,c.type==="channel"?"Подписчики":"Участники",()=>{currentContentTab="members";const tabs=$("chatContentTabs");if(tabs){tabs.querySelectorAll("[data-content-tab]").forEach(b=>b.classList.toggle("active",b.dataset.contentTab==="members"));}showProfileContentTab(c,"members");}));
-  acts.append(infoAction(ICONS.pinI, c.pinned ? "Открепить чат" : "Закрепить чат", () => setChatFlag(c, "pinned", !c.pinned)));
-  acts.append(infoAction(ICONS.archI, c.archived ? "Вернуть из архива" : "В архив", () => setChatFlag(c, "archived", !c.archived)));
-  if (!isSystemChat(c) && c.type !== "saved") {
-    acts.append(infoAction(ICONS.broom, "Очистить историю", () => clearChat(c, false)));
-    acts.append(infoAction(ICONS.trash, "Удалить чат", () => clearChat(c, true), true));
-  }
+  // Действия управления перепиской находятся в меню «Ещё», как в MAX.
+  // В этой области оставляем только информацию и специальные настройки чата.
   if (p) {
     const closeFriendButton = infoAction(ICONS.info, "Близкие друзья…", async () => {
       closeFriendButton.disabled = true;
@@ -3101,8 +3097,6 @@ function refreshInfo() {
         closeFriendButton.lastChild.textContent = data ? "Убрать из близких друзей" : "Добавить в близкие друзья";
       }
     });
-    const isB = blocked.has(p.id);
-    acts.append(infoAction(ICONS.block, isB ? "Разблокировать" : "Заблокировать", () => setBlocked(p.id, !isB), !isB));
   }
 }
 
