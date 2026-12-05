@@ -3219,7 +3219,7 @@ function refreshInfo() {
     av.append(edit);
   }
   $("infoName").innerHTML = ""; $("infoName").append(el("span", "", chatTitle(c)));
-  if (isSystemChat(c)) $("infoName").append(svgEl(ICONS.verified, "vbadge"));
+  if (isSystemChat(c) && !c.isOfficial) $("infoName").append(svgEl(ICONS.verified, "vbadge"));
   const profileVerified=verifiedChannelBadge(c);if(profileVerified)$("infoName").append(profileVerified);
   const st = chatStatus(c);
   $("infoStatus").textContent = st.text; $("infoStatus").className = "pc-status" + (st.online ? " online" : "");
