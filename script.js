@@ -2987,7 +2987,7 @@ function refreshInfo() {
     const membersTab=$("profileMembersTab");if(membersTab)membersTab.hidden=!["group","channel"].includes(c.type);
     const memberTab = $("profileMembersTab");
     if (memberTab) memberTab.textContent = c.type === "channel" ? "Подписчики" : "Участники";
-    if(currentContentTab==="all") currentContentTab="media";
+    if(currentContentTab==="all" || (currentContentTab==="common" && c.type!=="private") || (currentContentTab==="members" && !["group","channel"].includes(c.type))) currentContentTab="media";
     profileTabs.querySelectorAll("[data-content-tab]").forEach(b => b.classList.toggle("active", b.dataset.contentTab === currentContentTab));
   }
   showProfileContentTab(c, currentContentTab);
