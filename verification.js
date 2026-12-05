@@ -26,13 +26,10 @@
   };
   async function refresh(){
     if(!me?.id)return;
-    const [{data:rows,error},{data:profile, error:profileError}]=await Promise.all([
-      sb.from("profile_verification_requests").select("id,status,admin_reply,created_at,verified_until").eq("applicant_id",me.id).order("created_at",{ascending:false}).limit(1),
-      sb.from("profiles").select("verified_until").eq("id",me.id).maybeSingle()
-    ]);
-    if(error||profileError){message("Не удалось загрузить статус: "+(error?.message||profileError?.message),true);return;}
-    currentRequest=rows?.[0]||null;
-    const until=profile?.verified_until?new Date(profile.verified_until):null;
+    const {data,error}=await sb.rpc("get_my_profile_verification_status");
+    if(error||!data){message("Не удалось загрузить статус: "+(error?.message||"нет ответа сервера"),true);return;}
+    currentRequest=data.request||null;
+    const until=data.verified_until?new Date(data.verified_until):null;
     if(until && until>new Date()){
       message("Галочка активна до "+until.toLocaleString("ru-RU")+".");
       submit.disabled=true;reason.disabled=true;
@@ -80,8 +77,37 @@
       if(badge&&!target.querySelector(".mr-profile-verified-badge"))target.append(badge);
     });
   }
+  const enforcementCard=document.createElement("section");
+  enforcementCard.className="form mr-profile-verification-card";
+  enforcementCard.id="myEnforcementCard";
+  enforcementCard.innerHTML='<div class="form-title">Статус ограничений</div><div id="myEnforcementState" class="settings-msg">Проверяем статус…</div><div id="myBanAppealBox" hidden><textarea id="myBanAppealText" rows="4" maxlength="3000" placeholder="Опишите, почему блокировку нужно пересмотреть (20–3000 символов)"></textarea><button type="button" class="save-btn" id="myBanAppealSend">Подать апелляцию блокировки</button></div>';
+  card.after(enforcementCard);
+  const enforcementState=enforcementCard.querySelector("#myEnforcementState");
+  const appealBox=enforcementCard.querySelector("#myBanAppealBox");
+  async function refreshEnforcement(){
+    if(!me?.id)return;
+    const {data,error}=await sb.rpc("get_my_enforcement_status");
+    if(error){enforcementState.textContent="Не удалось загрузить статус ограничений: "+error.message;return;}
+    if(data?.banned){
+      enforcementState.textContent="Ваш доступ к мессенджеру заблокирован после третьего предупреждения за одну и ту же причину. Подайте апелляцию ниже.";
+      appealBox.hidden=false;
+    }else{
+      const items=data?.restrictions||[];
+      enforcementState.textContent=items.length?items.map(item=>({posts:"Запрет публикаций",comments:"Запрет комментариев",media:"Запрет загрузки медиа",chats:"Запрет отправки сообщений во всех чатах"}[item.type]||item.type)+" · "+item.reason+" · до "+new Date(item.expires_at).toLocaleString("ru-RU")).join("\n"):"Активных ограничений нет.";
+      appealBox.hidden=true;
+    }
+  }
+  enforcementCard.querySelector("#myBanAppealSend").addEventListener("click",async()=>{
+    const field=enforcementCard.querySelector("#myBanAppealText"),button=enforcementCard.querySelector("#myBanAppealSend"),value=field.value.trim();
+    if(value.length<20){enforcementState.textContent="Напишите не менее 20 символов.";return;}
+    button.disabled=true;const {error}=await sb.rpc("submit_messenger_ban_appeal",{p_text:value});button.disabled=false;
+    if(error){enforcementState.textContent="Не удалось отправить апелляцию: "+error.message;return;}
+    field.value="";enforcementState.textContent="Апелляция отправлена. Ответ администрации появится в Центре обращений.";
+  });
+  refreshEnforcement();
   const observer=new MutationObserver(markOfficialNames);
   observer.observe(screen,{childList:true,subtree:true,characterData:true});
-  document.addEventListener("click",()=>{markOfficialNames();if(document.getElementById("scrSettings")?.classList.contains("active"))refresh();});
+  document.addEventListener("click",()=>{markOfficialNames();});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden&&document.getElementById("scrSettings")?.classList.contains("active")){refresh();refreshEnforcement();}});
   refresh();markOfficialNames();
 })();
