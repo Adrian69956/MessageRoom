@@ -1,7 +1,8 @@
 $ErrorActionPreference = "Stop"
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 Write-Host "MessageRoom Windows Storage Sync setup" -ForegroundColor Cyan
-$Url = Read-Host "Supabase Project URL (https://PROJECT.supabase.co)"
+$Url = Read-Host "Supabase Project URL [default: https://dcjttptbuiaxkwiagjtm.supabase.co]"
+if ([string]::IsNullOrWhiteSpace($Url)) { $Url = "https://dcjttptbuiaxkwiagjtm.supabase.co" }
 $SecureKey = Read-Host "Supabase service_role key - input is hidden" -AsSecureString
 $Ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($SecureKey)
 try { $Key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($Ptr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($Ptr) }
