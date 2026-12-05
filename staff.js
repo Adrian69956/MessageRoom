@@ -154,6 +154,38 @@
     });
     detail.append(el("h4","","Предупреждения"));
     (data.warnings||[]).forEach(w=>detail.append(el("p","",w.reason+" · "+new Date(w.created_at).toLocaleString("ru-RU"))));
+
+    const {data:history,error:historyError}=await sb.rpc("owner_get_user_moderation_history",{p_user_id:userId});
+    if(historyError){detail.append(el("p","settings-msg error","Не удалось загрузить журнал и историю апелляций: "+historyError.message));return;}
+    detail.append(el("h4","","Журнал модерации"));
+    const actionNames={warning_issued:"Выдано предупреждение",restriction_issued:"Выдано ограничение",restriction_revoked:"Ограничение снято",restriction_expired:"Срок ограничения истёк",user_banned:"Аккаунт заблокирован",user_unbanned:"Блокировка снята"};
+    const actions=history?.actions||[];
+    if(!actions.length)detail.append(el("p","","Записей пока нет."));
+    actions.forEach(a=>{
+      const details=a.details||{};
+      const text=(actionNames[a.action]||a.action)+" · "+(a.actor_name||"Система")+(a.actor_username?" (@"+a.actor_username+")":"")+" · "+new Date(a.created_at).toLocaleString("ru-RU")+(details.reason?" · "+details.reason:"")+(details.type?" · "+({posts:"Публикации",comments:"Комментарии",media:"Медиа",chats:"Все чаты"}[details.type]||details.type):"");
+      detail.append(el("div","restricted-user-history",text));
+    });
+
+    detail.append(el("h4","","История апелляций"));
+    const appeals=history?.appeals||[];
+    if(!appeals.length)detail.append(el("p","","Пользователь ещё не подавал апелляций."));
+    appeals.forEach(appeal=>{
+      const row=el("div","restricted-user-history");
+      row.append(el("p","",appeal.subject+" · "+(appeal.status==="closed"?"Закрыта":"Открыта")+" · "+new Date(appeal.created_at).toLocaleString("ru-RU")));
+      row.append(el("p","",appeal.description||""));
+      const open=el("button","link-btn","Открыть в Центре обращений");
+      open.type="button";
+      open.addEventListener("click",()=>{
+        staffOverlay.classList.remove("open");
+        supportOverlay.classList.add("open");
+        supportStaffView();
+        supportCategory="appeal";
+        loadStaffTickets();
+        openStaffTicket({id:appeal.id,category:"appeal",subject:appeal.subject,status:appeal.status,assigned_to:null,updated_at:appeal.updated_at||appeal.created_at});
+      });
+      row.append(open);detail.append(row);
+    });
   }
   $id("restrictionIssueTab").addEventListener("click",()=>{$id("restrictionIssuePanel").hidden=false;$id("restrictedUsersPanel").hidden=true;$id("restrictionIssueTab").classList.add("active");$id("restrictedUsersTab").classList.remove("active");});
   $id("restrictedUsersTab").addEventListener("click",()=>{$id("restrictionIssuePanel").hidden=true;$id("restrictedUsersPanel").hidden=false;$id("restrictionIssueTab").classList.remove("active");$id("restrictedUsersTab").classList.add("active");loadRestrictedUsers();});
