@@ -5,7 +5,7 @@
   const card = document.createElement("section");
   card.className = "form mr-profile-verification-card";
   card.id = "profileVerificationCard";
-  card.innerHTML = '<div class="form-title">Подтверждение аккаунта</div><p class="hint">Подайте бесплатную заявку. После одобрения галочка будет действовать 90 дней. Решение приходит в чат «Служебные уведомления».</p><div id="profileVerificationState" class="settings-msg">Проверяем статус…</div><textarea id="profileVerificationReason" rows="3" maxlength="1500" placeholder="Расскажите, почему ваш аккаунт стоит подтвердить (не менее 10 символов)"></textarea><div class="mr-verification-actions"><button type="button" class="save-btn secondary" id="profileVerificationCheck">Узнать срок действия</button><button type="button" class="save-btn" id="profileVerificationSubmit">Отправить заявку</button></div>';
+  card.innerHTML = '<div class="form-title">Подтверждение аккаунта</div><p class="hint">Подайте бесплатную заявку. После одобрения галочка будет действовать 90 дней. Решение приходит в «Центр обращений».</p><div id="profileVerificationState" class="settings-msg">Проверяем статус…</div><textarea id="profileVerificationReason" rows="3" maxlength="1500" placeholder="Расскажите, почему ваш аккаунт стоит подтвердить (не менее 10 символов)"></textarea><div class="mr-verification-actions"><button type="button" class="save-btn secondary" id="profileVerificationCheck">Узнать срок действия</button><button type="button" class="save-btn" id="profileVerificationSubmit">Отправить заявку</button></div>';
   const profileCard = screen.querySelector(".profile-card");
   if (profileCard?.nextSibling) screen.insertBefore(card, profileCard.nextSibling); else screen.prepend(card);
   const state = card.querySelector("#profileVerificationState");
@@ -58,7 +58,7 @@
     submit.disabled=true;message("Отправляем заявку…");
     const {error}=await sb.rpc("submit_profile_verification_request",{p_reason:value});
     if(error){message(({verification_pending:"У вас уже есть заявка на рассмотрении.",already_verified:"У вас уже есть действующая галочка.",invalid_reason:"Напишите не менее 10 символов."})[error.message]||"Не удалось отправить: "+error.message,true);submit.disabled=false;return;}
-    reason.value="";await refresh();popup("Заявка отправлена","Мы рассмотрим её. Ответ придёт в чат «Служебные уведомления».");
+    reason.value="";await refresh();popup("Заявка отправлена","Мы рассмотрим её. Заявка появится в «Центре обращений».");
   });
   check.addEventListener("click",async()=>{
     check.disabled=true;
