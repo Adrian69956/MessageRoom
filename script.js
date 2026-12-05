@@ -673,7 +673,6 @@ async function requestDeviceContacts(){
  try{const picked=await navigator.contacts.select(["name","email","tel"],{multiple:true});contactsGranted=true;await mrProcessDeviceContacts(picked);}
  catch(e){contactsStatus.textContent=e.name==="AbortError"?"Доступ не предоставлен. Нажмите «Выбрать контакты», чтобы попробовать снова.":"Не удалось получить контакты.";}
 }
-$("contactsPermission").addEventListener("click",requestDeviceContacts);
 $("contactsSearch").addEventListener("input",()=>{
  const q=$("contactsSearch").value.trim().replace(/^@/,"").toLowerCase();
  if(!q){renderContacts(contactRows);return;}
