@@ -2038,9 +2038,9 @@ async function leaveChat(c){
 function mrAskLeaveReport(c,label){
  return new Promise(resolve=>{
   const overlay=el("div","mr-report-overlay"),panel=el("section","mr-report-panel");
-  panel.append(el("h3","","Выйти из "+label+" «"+chatTitle(c)+"»?"),el("p","","Хотите также пожаловаться на "+(c.type==="channel"?"канал":"группу")+"?"));
+  panel.append(el("h3","","Выйти из "+label+" «"+chatTitle(c)+"»?"),el("p","","Вы можете просто выйти или отправить жалобу перед выходом."));
   const footer=el("div","mr-report-footer");
-  const cancel=el("button","link-btn","Отмена"),no=el("button","save-btn","Нет, просто выйти"),yes=el("button","save-btn","Да, пожаловаться");
+  const cancel=el("button","link-btn","Отмена"),no=el("button","save-btn","Выйти"),yes=el("button","save-btn","Выйти и пожаловаться");
   cancel.type=no.type=yes.type="button";
   const finish=value=>{overlay.remove();resolve(value);};
   cancel.addEventListener("click",()=>finish(null));
@@ -2054,7 +2054,7 @@ function mrAskLeaveReport(c,label){
    const detail=el("textarea","");detail.placeholder="Комментарий (необязательно)";detail.maxLength=500;
    const actions=el("div","mr-report-footer"),back=el("button","link-btn","Назад"),send=el("button","save-btn","Отправить жалобу и выйти");
    back.type=send.type="button";send.disabled=true;
-   back.addEventListener("click",()=>{panel.innerHTML="";panel.append(el("h3","","Выйти из "+label+" «"+chatTitle(c)+"»?"),el("p","","Хотите также пожаловаться на "+(c.type==="channel"?"канал":"группу")+"?"));const f=el("div","mr-report-footer"),n=el("button","save-btn","Нет, просто выйти"),y=el("button","save-btn","Да, пожаловаться"),x=el("button","link-btn","Отмена");[n,y,x].forEach(b=>b.type="button");n.addEventListener("click",()=>finish(false));x.addEventListener("click",()=>finish(null));y.addEventListener("click",()=>{overlay.remove();mrAskLeaveReport(c,label).then(resolve);});f.append(x,n,y);panel.append(f);});
+   back.addEventListener("click",()=>{panel.innerHTML="";panel.append(el("h3","","Выйти из "+label+" «"+chatTitle(c)+"»?"),el("p","","Вы можете просто выйти или отправить жалобу перед выходом."));const f=el("div","mr-report-footer"),n=el("button","save-btn","Выйти"),y=el("button","save-btn","Выйти и пожаловаться"),x=el("button","link-btn","Отмена");[n,y,x].forEach(b=>b.type="button");n.addEventListener("click",()=>finish(false));x.addEventListener("click",()=>finish(null));y.addEventListener("click",()=>{overlay.remove();mrAskLeaveReport(c,label).then(resolve);});f.append(x,n,y);panel.append(f);});
    send.addEventListener("click",()=>finish({reason:selected,details:detail.value.trim()}));
    actions.append(back,send);panel.append(group,detail,actions);
   });
@@ -2870,7 +2870,7 @@ applyScale(prefs.scale);
 // ===================== Профиль собеседника =====================
 function openInfo() {
   infoPanel.classList.add("open");
-  app.classList.add("info-open");
+  app.classList.add("info-open", "profile-fullscreen");
   refreshInfo();
   const c = currentChat();
   const target = c && c.type === "private" ? otherUserId(c) : null;
@@ -2880,7 +2880,7 @@ function openInfo() {
     });
   }
 }
-function closeInfo() { infoPanel.classList.remove("open"); app.classList.remove("info-open"); }
+function closeInfo() { infoPanel.classList.remove("open"); app.classList.remove("info-open", "profile-fullscreen"); }
 function infoRow(icon, main, sub, onClick) {
   const r = el(onClick ? "button" : "div", "tg-row" + (onClick ? " click" : ""));
   r.append(svgEl(icon, "ii plain"));
@@ -2977,6 +2977,8 @@ function refreshInfo() {
   const c = currentChat();
   if (!c) { closeInfo(); return; }
   const p = c.type === "private" ? profiles[otherUserId(c)] : null;
+  const infoTitle = infoPanel.querySelector(".info-title");
+  if (infoTitle) infoTitle.textContent = c.type === "private" ? "Профиль" : c.type === "channel" ? "Канал" : c.type === "group" ? "Группа" : "Информация";
   const av = $("infoAvatar");
   setAvatar(av, c);
   av.onclick = () => { if (p && p.avatar_url) { $("photoViewerImg").src = p.avatar_url; $("photoViewer").classList.add("open"); } };
@@ -3005,12 +3007,38 @@ function refreshInfo() {
   }
   const quick=$("profileQuickActions");if(quick){quick.innerHTML="";
     const addQuick=(label,fn)=>{const b=el("button","profile-quick-btn",label);b.type="button";b.addEventListener("click",fn);quick.append(b);};
+    const openMore=()=>{
+      const existing=quick.querySelector(".profile-more-menu");if(existing){existing.remove();return;}
+      const menu=el("div","profile-more-menu");
+      const addItem=(label,fn,danger=false)=>{const b=el("button","tg-item"+(danger?" danger":""),label);b.type="button";b.addEventListener("click",()=>{menu.remove();fn();});menu.append(b);};
+      if(c.type==="private"){
+        addItem("Поделиться контактом",()=>copyText(location.origin+location.pathname+"?startchat="+encodeURIComponent(otherUserId(c)),"Ссылка на чат скопирована"));
+        addItem("Добавить в папку",()=>mrPickFolderForChat(c));
+        addItem("Найти",()=>mrOpenProfileSearch(c));
+        addItem("Стереть переписку",()=>clearChat(c,false),true);
+        addItem(blocked.has(otherUserId(c))?"Разблокировать":"Заблокировать",()=>setBlocked(otherUserId(c),!blocked.has(otherUserId(c))),true);
+        addItem("Удалить чат",()=>clearChat(c,true),true);
+      }else if(c.type==="group"){
+        addItem("Добавить в папку",()=>mrPickFolderForChat(c));
+        addItem("Найти",()=>mrOpenProfileSearch(c));
+        addItem("Стереть переписку",()=>clearChat(c,false),true);
+        addItem("Выйти и пожаловаться",()=>leaveChat(c),true);
+      }else if(c.type==="channel"){
+        addItem("Добавить в папку",()=>mrPickFolderForChat(c));
+        addItem("Найти",()=>mrOpenProfileSearch(c));
+        addItem("Выйти и пожаловаться",()=>leaveChat(c),true);
+      }
+      const close=el("button","link-btn","Закрыть");close.type="button";close.addEventListener("click",()=>menu.remove());menu.append(close);
+      quick.append(menu);
+    };
     if(c.type==="private"){
-      addQuick("Чат",()=>closeInfo());addQuick("Звонок",()=>{$("callAudioButton")?.click();});addQuick("Видео",()=>{$("callVideoButton")?.click();});addQuick("Звук",()=>setChatFlag(c,"muted",!c.muted));
-      addQuick("Ещё",()=>{const more=quick.querySelector(".profile-more-menu");if(more){more.remove();return;}const menu=el("div","profile-more-menu");
-       [["Поделиться контактом",()=>copyText(location.origin+location.pathname+"?startchat="+encodeURIComponent(otherUserId(c)),"Ссылка на чат скопирована")],["Добавить в папку",()=>mrPickFolderForChat(c)],["Найти",()=>mrOpenProfileSearch(c)],["Стереть переписку",()=>clearChat(c,false)],["Заблокировать",()=>setBlocked(otherUserId(c),!blocked.has(otherUserId(c)))],["Удалить чат",()=>clearChat(c,true)]].forEach(([label,fn])=>{const b=el("button","tg-item",label);b.type="button";b.addEventListener("click",()=>{menu.remove();fn();});menu.append(b);});quick.append(menu);});
+      addQuick("Чат",()=>closeInfo());
+      addQuick("Звонок",()=>{$("callAudioButton")?.click();});
+      addQuick("Видео",()=>{$("callVideoButton")?.click();});
+      addQuick("Звук",()=>setChatFlag(c,"muted",!c.muted));
+      addQuick("Ещё",openMore);
     }else if(["group","channel"].includes(c.type)){
-      addQuick("В папку",()=>mrPickFolderForChat(c));addQuick("Найти",()=>mrOpenProfileSearch(c));if(c.type==="group")addQuick("Очистить",()=>clearChat(c,false));addQuick(c.type==="channel"?"Отписаться":"Выйти",()=>leaveChat(c));if(c.type==="channel")addQuick("Пожаловаться",()=>openChatReport(c));
+      addQuick("Ещё",openMore);
     }
   }
   const profileTabs = $("chatContentTabs");
@@ -3036,8 +3064,6 @@ function refreshInfo() {
   if (["group","channel"].includes(c.type) && ["owner","admin"].includes(c.role)) acts.append(infoAction(ICONS.info,"Настройки "+(c.type==="channel"?"канала":"группы"),()=>openChatSettings(c)));
   if(["group","channel"].includes(c.type)&&c.role==="owner"){
     acts.append(infoAction(ICONS.trash,"Удалить "+(c.type==="channel"?"канал":"группу")+" для всех",()=>deleteChatForEveryone(c),true));
-  }else if(["group","channel"].includes(c.type)){
-    acts.append(infoAction(ICONS.block,"Выйти из "+(c.type==="channel"?"канала":"группы"),()=>leaveChat(c),true));
   }
   if (["group","channel"].includes(c.type)) acts.append(infoAction(ICONS.info,c.type==="channel"?"Подписчики":"Участники",()=>{currentContentTab="members";const tabs=$("chatContentTabs");if(tabs){tabs.querySelectorAll("[data-content-tab]").forEach(b=>b.classList.toggle("active",b.dataset.contentTab==="members"));}showProfileContentTab(c,"members");}));
   acts.append(infoAction(ICONS.pinI, c.pinned ? "Открепить чат" : "Закрепить чат", () => setChatFlag(c, "pinned", !c.pinned)));
