@@ -126,6 +126,7 @@
     const queuePanel=$id("reportQueueOverlay");
     const staffLayout=document.querySelector("#supportStaffView .support-staff-layout");
     if(queuePanel)queuePanel.style.display="none";
+    if(chatReportPanel)chatReportPanel.style.display="none";
     if(staffLayout)staffLayout.style.removeProperty("display");
     $id("supportCategoryTabs").innerHTML="";
     cats.forEach((cat,i)=>{
@@ -135,6 +136,7 @@
         supportCategory=cat;
         $id("supportCategoryTabs").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));
         if(queuePanel)queuePanel.style.display="none";
+        if(chatReportPanel)chatReportPanel.style.display="none";
         if(staffLayout)staffLayout.style.removeProperty("display");
         loadStaffTickets();
       });
@@ -146,6 +148,11 @@
       feedButton.classList.remove("active");
       $id("supportCategoryTabs").append(feedButton);
     }
+    ["channel","group"].forEach(type=>{
+      const button=document.createElement("button");button.type="button";button.dataset.chatReportType=type;button.textContent=type==="channel"?"Каналы":"Группы";
+      button.addEventListener("click",()=>openChatReports(type));
+      $id("supportCategoryTabs").append(button);
+    });
     supportCategory=cats[0];
     loadStaffTickets();
     if(isOwner())loadStaffAssignees();
@@ -366,6 +373,69 @@
   $id("supportUserSend").addEventListener("click",()=>userTicketId&&sendSupportMessage(userTicketId,"supportUserReply","supportUserFile",false));
   $id("supportStaffSend").addEventListener("click",()=>staffTicketId&&sendSupportMessage(staffTicketId,"supportStaffReply","supportStaffFile",$id("supportInternal").checked));
 
+  let chatReportType="channel";
+  let chatReportPanel=null;
+  function ensureChatReportPanel(){
+    if(chatReportPanel)return chatReportPanel;
+    chatReportPanel=document.createElement("section");
+    chatReportPanel.className="report-queue-inline";
+    chatReportPanel.style.display="none";
+    chatReportPanel.innerHTML='<div class="settings-head"><h3 id="chatReportsHeading">Жалобы на каналы</h3></div><div class="report-filters"><button type="button" class="report-filter active" data-chat-report-filter="pending">Новые</button><button type="button" class="report-filter" data-chat-report-filter="all">Все</button></div><div id="chatReportsList" class="report-queue-list">Загрузка…</div>';
+    document.querySelector("#supportStaffView .support-staff-layout")?.after(chatReportPanel);
+    chatReportPanel.querySelectorAll("[data-chat-report-filter]").forEach(button=>button.addEventListener("click",()=>{
+      chatReportPanel.querySelectorAll("[data-chat-report-filter]").forEach(x=>x.classList.toggle("active",x===button));
+      loadChatReports(button.dataset.chatReportFilter);
+    }));
+    return chatReportPanel;
+  }
+  async function loadChatReports(filter="pending"){
+    if(!isSupportStaff())return;
+    const panel=ensureChatReportPanel(),list=panel.querySelector("#chatReportsList");
+    panel.querySelector("#chatReportsHeading").textContent=chatReportType==="channel"?"Жалобы на каналы":"Жалобы на группы";
+    list.textContent="Загружаем жалобы…";
+    let query=sb.from("chat_reports").select("id,chat_id,reporter_id,reason,details,status,created_at,chats(id,type,title,username)").eq("chats.type",chatReportType).order("created_at",{ascending:false}).limit(150);
+    if(filter==="pending")query=query.eq("status","pending");
+    const {data,error}=await query;
+    list.innerHTML="";
+    if(error){list.textContent="Не удалось загрузить жалобы: "+error.message;return;}
+    if(!data?.length){list.textContent="Жалоб пока нет.";return;}
+    const ids=[...new Set(data.map(row=>row.reporter_id).filter(Boolean))];
+    const peopleResult=ids.length?await sb.from("profiles").select("id,display_name,username").in("id",ids):{data:[]};
+    const byId={};(peopleResult.data||[]).forEach(p=>byId[p.id]=p);
+    const labels={spam:"Спам",scam:"Мошенничество",violence:"Насилие или угрозы",adult:"Неприемлемый контент",copyright:"Нарушение авторских прав",other:"Другое"};
+    data.forEach(report=>{
+      const chat=report.chats||{},who=byId[report.reporter_id],card=document.createElement("article");
+      card.className="report-card";
+      const head=document.createElement("div");head.className="report-card-head";
+      const title=document.createElement("strong");title.textContent=chat.title||chat.username||(chatReportType==="channel"?"Канал":"Группа");head.append(title);
+      const state=document.createElement("span");state.className="report-priority";state.textContent=report.status==="pending"?"НОВАЯ":report.status==="reviewed"?"РАССМОТРЕНА":report.status==="actioned"?"ПРИНЯТЫ МЕРЫ":"ОТКЛОНЕНА";head.append(state);card.append(head);
+      const meta=document.createElement("div");meta.className="report-card-meta";meta.textContent="От: "+(who?(who.username?"@"+who.username:who.display_name):"пользователь")+" · "+new Date(report.created_at).toLocaleString("ru-RU");card.append(meta);
+      const reason=document.createElement("div");reason.className="report-card-reason";reason.textContent="Причина: "+(labels[report.reason]||report.reason);card.append(reason);
+      if(report.details){const details=document.createElement("div");details.className="report-card-details";details.textContent="Комментарий: "+report.details;card.append(details);}
+      const actions=document.createElement("div");actions.className="report-card-actions";
+      [["reviewed","Рассмотрена"],["actioned","Приняты меры"],["rejected","Отклонить"],["pending","Вернуть в новые"]].forEach(([status,label])=>{
+        if(report.status===status)return;
+        const button=document.createElement("button");button.textContent=label;
+        button.addEventListener("click",async()=>{
+          button.disabled=true;
+          const result=await sb.rpc("staff_update_chat_report",{p_report_id:report.id,p_status:status});
+          if(result.error){button.disabled=false;toast("Не удалось обновить жалобу: "+result.error.message);return;}
+          loadChatReports(filter);
+        });actions.append(button);
+      });
+      card.append(actions);list.append(card);
+    });
+  }
+  function openChatReports(type){
+    if(!isSupportStaff())return;
+    chatReportType=type;
+    const panel=ensureChatReportPanel(),layout=document.querySelector("#supportStaffView .support-staff-layout"),feedQueue=$id("reportQueueOverlay");
+    if(feedQueue)feedQueue.style.display="none";
+    if(layout)layout.style.display="none";
+    panel.style.display="block";
+    $id("supportCategoryTabs").querySelectorAll("button").forEach(button=>button.classList.toggle("active",button.dataset.chatReportType===type));
+    loadChatReports();
+  }
   async function loadStaffTickets(){
     const list=$id("supportStaffTickets");list.innerHTML="Загрузка…";
     let q=sb.from("support_tickets").select("id,user_id,category,subject,description,status,assigned_to,created_at,updated_at").eq("category",supportCategory).order("updated_at",{ascending:false}).limit(100);
