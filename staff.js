@@ -126,7 +126,7 @@
     detail.append(el("p","","Статус: "+(p.banned?"заблокирован":"ограничения действуют/история")));
     detail.append(el("p","","Регистрация: "+(p.created_at?new Date(p.created_at).toLocaleString("ru-RU"):"нет данных")));
     detail.append(el("p","","Последний вход: "+(p.last_sign_in_at?new Date(p.last_sign_in_at).toLocaleString("ru-RU"):"нет данных")));
-    detail.append(el("p","","Жалобы на публикации: "+data.post_reports+" · Жалобы на чаты: "+data.chat_reports));
+    detail.append(el("p","","Жалобы на публикации автора: "+data.post_reports+" · Жалобы на чаты, где он участник: "+data.chat_reports));
     if(p.banned){
       const unblock=el("button","save-btn","Снять блокировку мессенджера");
       unblock.type="button";
@@ -140,7 +140,7 @@
       detail.append(unblock);
     }
     detail.append(el("h4","","История ограничений"));
-    (data.restrictions||[]).forEach(r=>detail.append(el("p","",({posts:"Публикации",comments:"Комментарии",media:"Медиа",chats:"Все чаты"}[r.type]||r.type)+" · "+r.reason+" · "+new Date(r.created_at).toLocaleString("ru-RU")+" — "+new Date(r.expires_at).toLocaleString("ru-RU")+(r.active?" · активно":r.revoked_at?" · снято":" · истекло"))));
+    (data.restrictions||[]).forEach(r=>detail.append(el("p","",({posts:"Публикации",comments:"Комментарии",media:"Медиа",chats:"Все чаты"}[r.type]||r.type)+" · "+r.reason+" · "+new Date(r.created_at).toLocaleString("ru-RU")+" — "+new Date(r.expires_at).toLocaleString("ru-RU")+(r.active?" · активно · осталось "+Math.max(0,Math.ceil((new Date(r.expires_at).getTime()-Date.now())/3600000))+" ч.":r.revoked_at?" · снято":" · истекло"))));
     detail.append(el("h4","","Предупреждения"));
     (data.warnings||[]).forEach(w=>detail.append(el("p","",w.reason+" · "+new Date(w.created_at).toLocaleString("ru-RU"))));
   }
