@@ -3879,7 +3879,21 @@ if (postSendButton) postSendButton.addEventListener("click", publishPost);
 const callChannels = new Map();
 let activeCall = null;
 let callUi = null;
-const CALL_ICE_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }];
+const CALL_STUN_SERVERS = [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }];
+let callIceServersCache = null;
+async function getCallIceServers() {
+  if (callIceServersCache) return callIceServersCache;
+  try {
+    const { data, error } = await sb.functions.invoke("turn-credentials", { body: {} });
+    if (error) throw error;
+    if (!data || !Array.isArray(data.iceServers) || !data.iceServers.length) throw new Error("TURN credentials are missing");
+    callIceServersCache = [...CALL_STUN_SERVERS, ...data.iceServers];
+    return callIceServersCache;
+  } catch (error) {
+    console.warn("TURN credentials unavailable; using STUN only:", error);
+    return CALL_STUN_SERVERS;
+  }
+}
 
 function callRandomId() {
   return (crypto && crypto.randomUUID) ? crypto.randomUUID() : "call-" + Date.now() + "-" + Math.random().toString(36).slice(2);
@@ -4205,8 +4219,10 @@ function watchRemoteSpeech(call,track) {
     poll();call.speechContext=context;
   }catch(_){}
 }
-function createCallPeer(call) {
-  const pc = new RTCPeerConnection({ iceServers: CALL_ICE_SERVERS });
+async function createCallPeer(call) {
+  const iceServers = await getCallIceServers();
+  if (activeCall !== call) return null;
+  const pc = new RTCPeerConnection({ iceServers });
   call.peer = pc;
   call.remoteStream = new MediaStream();
   pc.onicecandidate = event => {
@@ -4269,7 +4285,8 @@ async function startCall(kind) {
     call.localStream = await acquireCallMedia(kind, "user");
     if (activeCall !== call) { call.localStream.getTracks().forEach(track => track.stop()); return; }
     if (kind === "video") callUi.localVideo.srcObject = call.localStream;
-    createCallPeer(call);
+    await createCallPeer(call);
+    if (!call.peer || activeCall !== call) return;
     const offer = await call.peer.createOffer();
     await call.peer.setLocalDescription(offer);
     await sendCallSignal(call, "offer", { description: call.peer.localDescription.toJSON(), kind });
@@ -4357,7 +4374,8 @@ async function acceptIncomingCall(answerKind) {
     call.localStream = await acquireCallMedia(answerKind, "user");
     if (activeCall !== call) { call.localStream.getTracks().forEach(track => track.stop()); return; }
     if (answerKind === "video") callUi.localVideo.srcObject = call.localStream;
-    createCallPeer(call);
+    await createCallPeer(call);
+    if (!call.peer || activeCall !== call) return;
     await call.peer.setRemoteDescription(new RTCSessionDescription(call.offer));
     if (answerKind === "audio") call.peer.getTransceivers().filter(item => item.receiver && item.receiver.track && item.receiver.track.kind === "video").forEach(item => { item.direction = "inactive"; });
     await flushCallCandidates(call);
