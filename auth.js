@@ -420,11 +420,18 @@ async function handleSession(user) {
   if (activeUserId === user.id) return;
   activeUserId = user.id;
   const { data: prof, error } = await sb.from("profiles")
-    .select("display_name, username").eq("id", user.id).maybeSingle();
+    .select("display_name, username, deleted_at").eq("id", user.id).maybeSingle();
   if (error || !prof) {
     activeUserId = null;
     showAuth();
     authError.textContent = "Не удалось загрузить профиль. Обновите страницу.";
+    return;
+  }
+  if (prof.deleted_at) {
+    await sb.auth.signOut();
+    activeUserId = null;
+    showAuth();
+    authError.textContent = "Этот аккаунт удалён и не может быть восстановлен. Для нового аккаунта зарегистрируйтесь заново.";
     return;
   }
   const st = await loadStatus();
