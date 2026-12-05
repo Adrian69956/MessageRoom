@@ -203,7 +203,7 @@ function makeAvatar(c_or_p, size) {
   if (c_or_p.kind === "archive") { a.classList.add("av-archive"); a.innerHTML = ICONS.archive; return a; }
   if (c_or_p.members) {
     if (c_or_p.type === "saved") { a.classList.add("av-saved"); a.textContent = "★"; return a; }
-    if (isSystemChat(c_or_p)) { a.classList.add("av-system"); a.innerHTML = ICONS.logo; return a; }
+    if (isSystemChat(c_or_p)) { a.classList.add("av-system"); const img=el("img");img.src="/MessageRoom.svg";img.alt="MessageRoom";a.append(img);return a; }
     const p = c_or_p.type === "private" ? profiles[otherUserId(c_or_p)] : null;
     if (c_or_p.type === "private" && p && p.deleted_at) return deletedUserAvatar(a);
     name = chatTitle(c_or_p); id = p ? p.id : (c_or_p.type === "private" ? otherUserId(c_or_p) : c_or_p.id); url = c_or_p.type === "private" ? (p && p.avatar_url) : (c_or_p.photo_path || null);
