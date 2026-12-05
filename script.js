@@ -2330,13 +2330,21 @@ $("sendBtn").addEventListener("click",event=>{
  if(mrSendHoldFired){event.preventDefault();event.stopImmediatePropagation();mrSendHoldFired=false;return;}
  event.stopImmediatePropagation();sendMessage();
 },true);
+let mrSearchChatId=null;
 const mrSearchOpen=$("messageSearchOpen");
-if(mrSearchOpen)mrSearchOpen.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();$("messageSearchQuery").value="";$("messageSearchResults").innerHTML="";mrOpenModal("messageSearchModal");$("messageSearchQuery").focus();});
+if(mrSearchOpen)mrSearchOpen.addEventListener("click",event=>{
+ event.preventDefault();event.stopPropagation();
+ mrSearchChatId=currentId;
+ $("messageSearchModal").querySelector("header strong").textContent="Поиск в чате";
+ $("messageSearchModal").querySelector(".mr-extra-hint").textContent="Поиск по сообщениям этой переписки";
+ $("messageSearchQuery").value="";$("messageSearchResults").innerHTML="";
+ mrOpenModal("messageSearchModal");$("messageSearchQuery").focus();
+});
 async function mrRunMessageSearch(){
  const q=$("messageSearchQuery").value.trim(),box=$("messageSearchResults");if(!q||!me)return;
  box.innerHTML='<div class="mr-extra-hint">Ищем…</div>';
  try{
-  const ids=chats.filter(c=>!c.archived).map(c=>c.id);if(!ids.length){box.textContent="Нет доступных чатов";return;}
+  const ids=mrSearchChatId?[mrSearchChatId]:chats.filter(c=>!c.archived).map(c=>c.id);if(!ids.length){box.textContent="Нет доступных чатов";return;}
   const term=q.replace(/[%,()\\\\]/g," ").trim();if(!term){box.textContent="Введите текст для поиска";return;}
   const {data,error}=await sb.from("messages").select("id,chat_id,sender_id,text,created_at,media_path,media_type,voice_path").in("chat_id",ids).or("text.ilike.%"+term+"%,media_path.ilike.%"+term+"%").order("created_at",{ascending:false}).limit(60);
   if(error)throw error;box.innerHTML="";
