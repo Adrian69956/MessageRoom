@@ -381,8 +381,21 @@ function hideStatusScreen() {
 
 // Раз в 30 секунд проверяем, не начался ли техперерыв и не заблокирован ли аккаунт
 async function checkStatus() {
-  const st = await loadStatus();
   const signedIn = activeUserId !== null;
+  if (signedIn) {
+    const { data: profile, error: profileError } = await sb.from("profiles")
+      .select("deleted_at").eq("id", activeUserId).maybeSingle();
+    if (!profileError && (!profile || profile.deleted_at)) {
+      stopApp();
+      await sb.auth.signOut();
+      activeUserId = null;
+      showAuth();
+      setAuthMode("login");
+      authError.textContent = "Этот аккаунт удалён. Его нельзя восстановить — для нового аккаунта пройдите регистрацию заново.";
+      return;
+    }
+  }
+  const st = await loadStatus();
   const reason = blockedReason(st, signedIn);
   if (reason && reason !== statusShown && !(reason === "maintenance" && adminLoginOpen && !signedIn)) {
     if (signedIn) stopApp();
