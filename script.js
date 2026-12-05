@@ -2874,6 +2874,7 @@ async function fillInfoExtra(p, rows) {
   if (!extra || currentId !== chatId) return;
   if (extra.city) rows.append(infoRow(ICONS.info, extra.city, "Город"));
   if (extra.birthday) rows.append(infoRow(ICONS.info, fmtBirthday(extra.birthday), "Дата рождения"));
+  if (extra.phone) rows.append(infoRow(ICONS.info, extra.phone, "Телефон", () => copyText(extra.phone, "Номер телефона скопирован")));
   const links = extra.links || {};
   if (links.site) rows.append(infoRow(ICONS.at, links.site, "Сайт", () => copyText(links.site, "Ссылка скопирована")));
 }
