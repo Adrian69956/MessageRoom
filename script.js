@@ -142,7 +142,17 @@ function fmtMs(ms) {
 function previewOf(m) {
   if (!m) return "";
   if (m.text && m.text.startsWith("calllog|")) return "☎ Звонок";
-  if (m.text) return m.text.replace(/\s+/g, " ");
+  if (m.text && m.text.startsWith("poll|")) return "📊 Опрос";
+  if (m.text) {
+    const source = m.text.replace(/\s+/g, " ").trim();
+    try {
+      const plain = document.createElement("div");
+      plain.innerHTML = markdownToEditorHtml(source);
+      return (plain.textContent || source).replace(/\s+/g, " ").trim();
+    } catch (_) {
+      return source.replace(/\*\*|__|~~|\*|_/g, "");
+    }
+  }
   if (m.voice_path) return "🎤 Голосовое сообщение" + (m.voice_ms ? " · " + fmtMs(m.voice_ms) : "");
   return "";
 }
@@ -333,6 +343,7 @@ async function fetchMessages(chatId, before, clearedAt) {
 
 async function loadAll() {
   const previousChats = new Map(chats.map(c => [c.id, c]));
+  const readEpochAtLoad = new Map(chats.map(c => [c.id, readEpoch[c.id] || 0]));
   const { data: rows, error } = await sb.from("chat_members")
     .select("chat_id, user_id, pinned, archived, muted, cleared_at, last_read_at, role, can_send_messages, can_send_media, can_add_members, can_pin_messages, can_change_info, chats(id, type, title, description, photo_path, visibility, username, join_approval, history_visible, slow_mode_seconds, reactions_enabled, can_send_media, allowed_reactions, allow_polls, allow_links, protect_content, sign_messages, hide_member_list, username_changed_at, created_at)");
   if (error) { console.error(error); return; }
@@ -374,7 +385,7 @@ async function loadAll() {
       .eq("chat_id", c.id)
       .gt("created_at", new Date(c.lastRead).toISOString())
       .neq("sender_id", me.id);
-    c.unread = count || 0;
+    if ((readEpoch[c.id] || 0) === (readEpochAtLoad.get(c.id) || 0)) c.unread = count || 0;
   }));
   sortChats();
   if (currentId && !currentChat()) closeChat();
@@ -2031,8 +2042,13 @@ async function clearChat(c, removeFromList) {
   c.unread = 0; c.hasMore = false;
   if (removeFromList && c.id === currentId) closeChat(); else renderAll();
 }
+const readEpoch = Object.create(null);
 async function markChatRead(c) {
   if (!c || !me) return false;
+  readEpoch[c.id] = (readEpoch[c.id] || 0) + 1;
+  const epoch = readEpoch[c.id];
+  c.unread = 0;
+  renderChatList(); updateTitle(); updateToBottom();
   try {
     // Read the latest message from the server rather than relying on the
     // locally cached 30-message page, which may be stale during refreshes.
@@ -2057,12 +2073,17 @@ async function markChatRead(c) {
     if (error) throw error;
     if (!data || !data.last_read_at) throw new Error("Статус прочтения не сохранился на сервере");
 
+    if ((readEpoch[c.id] || 0) !== epoch) return true;
     c.lastRead = new Date(data.last_read_at).getTime();
     c.unread = 0;
     renderChatList(); updateTitle(); updateToBottom();
     return true;
   } catch (error) {
     console.error("Could not save read state:", error);
+    if ((readEpoch[c.id] || 0) === epoch) {
+      c.unread = Math.max(c.unread || 0, 1);
+      renderChatList(); updateTitle(); updateToBottom();
+    }
     toast("Не удалось отметить прочитанным: " + (error.message || "ошибка сервера"));
     return false;
   }
@@ -2310,7 +2331,7 @@ $("sendBtn").addEventListener("click",event=>{
  event.stopImmediatePropagation();sendMessage();
 },true);
 const mrSearchOpen=$("messageSearchOpen");
-if(mrSearchOpen)mrSearchOpen.addEventListener("click",()=>{ $("messageSearchQuery").value="";$("messageSearchResults").innerHTML="";mrOpenModal("messageSearchModal");$("messageSearchQuery").focus();});
+if(mrSearchOpen)mrSearchOpen.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();$("messageSearchQuery").value="";$("messageSearchResults").innerHTML="";mrOpenModal("messageSearchModal");$("messageSearchQuery").focus();});
 async function mrRunMessageSearch(){
  const q=$("messageSearchQuery").value.trim(),box=$("messageSearchResults");if(!q||!me)return;
  box.innerHTML='<div class="mr-extra-hint">Ищем…</div>';
