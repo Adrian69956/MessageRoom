@@ -1055,7 +1055,7 @@ function openChat(id) {
     $("railFeed").classList.remove("active");
     document.querySelector('.rail-btn[data-rail="scrChats"]').classList.add("active");
   }
-  if (currentId !== id) { if(typeof mrSaveDraft==="function")mrSaveDraft(); cancelCompose(); input.value = ""; if(richInput) richInput.innerHTML=""; autoGrow(); }
+  if (currentId !== id) { closePollScreen(); if(typeof mrSaveDraft==="function")mrSaveDraft(); cancelCompose(); input.value = ""; if(richInput) richInput.innerHTML=""; autoGrow(); }
   currentId = target.id;
   if(typeof mrRestoreDraft==="function")mrRestoreDraft(target.id);
   const c = target;
@@ -1070,7 +1070,7 @@ function openChat(id) {
   if (window.innerWidth > 768) (richInput || input).focus();
 }
 function closeChat() {
-  currentId = null; unreadFrom = 0;
+  closePollScreen(); currentId = null; unreadFrom = 0;
   app.classList.remove("in-chat");
   closeInfo(); cancelCompose();
   renderHeader(); renderMessages(); renderChatList();
