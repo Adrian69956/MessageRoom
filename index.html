@@ -778,7 +778,7 @@
           <option value="media">Запрет загрузки фото, видео и аудио</option>
           <option value="chats">Запрет отправки сообщений во всех чатах</option>
         </select>
-        <label class="field"><span>Срок в часах (1–1000)</span><input id="restrictionHours" type="number" min="1" max="1000" value="24"></label>
+        <label class="field"><span>Срок ограничения</span><select id="restrictionPreset"><option value="1">1 час</option><option value="24" selected>24 часа</option><option value="72">72 часа</option><option value="168">7 дней</option><option value="720">30 дней</option><option value="custom">Ввести вручную</option></select></label><label class="field" id="restrictionCustomHoursWrap" hidden><span>Срок в часах (1–1000)</span><input id="restrictionHours" type="number" min="1" max="1000" value="24"></label>
         <textarea id="restrictionReason" rows="2" maxlength="1000" placeholder="Причина ограничения"></textarea>
         <button class="save-btn" id="issueRestriction">Применить ограничение</button>
         </div><div id="restrictedUsersPanel" hidden><div class="settings-msg" id="restrictedUsersStatus"></div><div id="restrictedUsersList" class="admin-users"></div><div id="restrictedUserDetail" class="restricted-user-detail" hidden></div></div>
@@ -867,12 +867,12 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=20261205-vapid-1"></script>
   <script src="auth.js?v=20261205-deleted-users-3"></script>
-  <script src="script.js?v=20261205-turn-client-1"></script>
+  <script src="script.js?v=20261205-device-contacts-2"></script>
   <script src="stories.js?v=20261204-extras-2"></script>
   <script src="push.js?v=1795780670"></script>
   <script src="admin.js?v=20261205-remove-donationalerts-1"></script>
   <script src="reports.js?v=20261205-feed-in-chats-1"></script>
-  <script src="staff.js?v=20261205-restricted-users-2"></script>
+  <script src="staff.js?v=20261205-moderation-presets-3"></script>
   <script src="notices.js?v=staff-notice-16"></script>
   <script src="verification.js?v=20261205-enforcement-status-3"></script>
   <script src="service-inbox.js?v=owner-inbox-2"></script>
