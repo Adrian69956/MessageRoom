@@ -175,9 +175,6 @@
         hideSupportQueues();if(layout)layout.style.removeProperty("display");
         supportCategory=cat;loadStaffTickets();
       },i===0));
-      if(isOwner()){
-        addSub("Заявки на галочку",()=>openProfileVerificationQueue(),false);
-      }
       supportCategory=cats[0];loadStaffTickets();
       return;
     }
@@ -186,7 +183,7 @@
       const feed=$id("supportFeedReportsBtn");
       if(feed){
         feed.textContent="Лента";feed.style.display=(isOwner()||isModerator())?"inline-flex":"none";feed.classList.remove("active");
-        sub.append(feed);feed.addEventListener("click",()=>{sub.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===feed));});
+        sub.append(feed);feed.addEventListener("click",()=>{sub.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===feed));if(typeof window.openFeedReportQueue==="function")window.openFeedReportQueue();});
       }
       const channelsButton=addSub("Каналы",()=>openChatReports("channel"));channelsButton.dataset.chatReportType="channel";
       openChatReports("group");
