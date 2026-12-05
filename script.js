@@ -264,11 +264,6 @@ function renderSpecialMessage(target,value){
 function parsePollMessage(value){try{const p=JSON.parse(String(value).slice(5));return p&&p.v===1&&typeof p.question==="string"&&Array.isArray(p.options)?p:null;}catch(e){return null;}}
 const pollVoteCache=new Map();
 function pollStatsFor(poll,votes){
- const counts=poll.options.map((_,i)=>votes.filter(v=>v.option_index===i).length);
- const total=poll.multiple?new Set(votes.map(v=>v.user_id)).size:votes.length;
- return {counts,total};
-}
-function pollStatsFor(poll,votes){
  const serverTotal=votes.length&&votes[0].total_voters!=null?Number(votes[0].total_voters):null;
  const counts=poll.options.map((_,i)=>{
   const row=votes.find(v=>Number(v.option_index)===i&&v.option_votes!=null);
