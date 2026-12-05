@@ -456,13 +456,10 @@
   async function loadChannelVerificationRequests(){
     if(!isOwner())return;
     const panel=ensureChannelVerificationPanel(),list=panel.querySelector("#channelVerificationList");list.textContent="Загружаем заявки…";
-    let query=sb.from("channel_verification_requests").select("id,chat_id,applicant_id,organization_name,website_url,social_links,details,status,admin_note,created_at,chats(id,title,username,is_verified)").order("created_at",{ascending:false}).limit(150);
-    if(channelVerificationFilter==="pending")query=query.eq("status","pending");
-    const {data,error}=await query;list.innerHTML="";if(error){list.textContent="Не удалось загрузить заявки: "+error.message;return;}
+    const {data,error}=await sb.rpc("owner_list_channel_verification_requests",{p_status:channelVerificationFilter});list.innerHTML="";if(error){list.textContent="Не удалось загрузить заявки: "+error.message;return;}
     if(!data?.length){list.textContent="Заявок пока нет.";return;}
-    const ids=[...new Set(data.map(row=>row.applicant_id).filter(Boolean))],peopleResult=ids.length?await sb.from("profiles").select("id,display_name,username").in("id",ids):{data:[]},byId={};(peopleResult.data||[]).forEach(p=>byId[p.id]=p);
     data.forEach(request=>{
-      const chat=request.chats||{},who=byId[request.applicant_id],card=document.createElement("article");card.className="report-card channel-verification-card";
+      const chat={title:request.channel_title,username:request.channel_username},who={display_name:request.applicant_name,username:request.applicant_username},card=document.createElement("article");card.className="report-card channel-verification-card";
       const head=document.createElement("div");head.className="report-card-head";const title=document.createElement("strong");title.textContent=chat.title||"Канал";head.append(title);
       const state=document.createElement("span");state.className="report-priority";state.textContent=request.status==="pending"?"НОВАЯ":request.status==="approved"?"ОДОБРЕНА":"ОТКЛОНЕНА";head.append(state);card.append(head);
       const meta=document.createElement("div");meta.className="report-card-meta";meta.textContent="Заявитель: "+(who?(who.username?"@"+who.username:who.display_name):"пользователь")+" · "+new Date(request.created_at).toLocaleString("ru-RU");card.append(meta);
