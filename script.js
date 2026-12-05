@@ -128,8 +128,8 @@ function svgEl(html, className) { const s = el("span", className); s.innerHTML =
 function initial(s) { return Array.from((s || "?").trim() || "?")[0].toUpperCase(); }
 function colorIndex(id) { let h = 0; for (const ch of String(id || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % AV_COLORS; }
 function currentChat() { return chats.find((c) => c.id === currentId); }
-function profileIsDeleted(id) { const p = profiles[id]; return !p || !!p.deleted_at; }
-function nameOf(id) { const p = profiles[id]; return p && !p.deleted_at ? p.display_name : "Пользователь удалён"; }
+function profileIsDeleted(id) { const p = profiles[id]; return !!(p && p.deleted_at); }
+function nameOf(id) { const p = profiles[id]; if (p && p.deleted_at) return "Пользователь удалён"; return (p && p.display_name) || (id === me?.id ? "Вы" : "Пользователь"); }
 function otherUserId(c) { return c.members.find((id) => id !== me.id); }
 function chatTitle(c) { return c.type === "saved" ? "Избранное" : c.type === "private" ? nameOf(otherUserId(c)) : (c.title || "Чат"); }
 function isBlockedChat(c) { return c.type === "private" && blocked.has(otherUserId(c)); }
@@ -193,8 +193,8 @@ function makeAvatar(c_or_p, size) {
     if (c_or_p.type === "saved") { a.classList.add("av-saved"); a.textContent = "★"; return a; }
     if (isSystemChat(c_or_p)) { a.classList.add("av-system"); a.innerHTML = ICONS.logo; return a; }
     const p = c_or_p.type === "private" ? profiles[otherUserId(c_or_p)] : null;
-    if (c_or_p.type === "private" && (!p || p.deleted_at)) return deletedUserAvatar(a);
-    name = chatTitle(c_or_p); id = p ? p.id : c_or_p.id; url = c_or_p.type === "private" ? (p && p.avatar_url) : (c_or_p.photo_path || null);
+    if (c_or_p.type === "private" && p && p.deleted_at) return deletedUserAvatar(a);
+    name = chatTitle(c_or_p); id = p ? p.id : (c_or_p.type === "private" ? otherUserId(c_or_p) : c_or_p.id); url = c_or_p.type === "private" ? (p && p.avatar_url) : (c_or_p.photo_path || null);
   } else {
     if (c_or_p.deleted_at) return deletedUserAvatar(a);
     name = c_or_p.display_name; id = c_or_p.id; url = c_or_p.avatar_url;
