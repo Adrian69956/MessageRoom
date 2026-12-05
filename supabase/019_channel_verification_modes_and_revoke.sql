@@ -40,7 +40,7 @@ begin
     raise exception 'verification_pending';
   end if;
   insert into public.channel_verification_requests(chat_id,applicant_id,organization_name,website_url,social_links,details)
-  values(p_chat_id,auth.uid(),nullif(v_org,''),nullif(v_url,''),left(coalesce(p_social_links,''),1000),left(coalesce(p_details,''),1500))
+  values(p_chat_id,auth.uid(),v_org,v_url,left(coalesce(p_social_links,''),1000),left(coalesce(p_details,''),1500))
   returning id into v_id;
   return v_id;
 end;
