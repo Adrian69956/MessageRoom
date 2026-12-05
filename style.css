@@ -2107,3 +2107,8 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 
 .mr-profile-verified-badge{display:inline-flex;vertical-align:middle;width:18px;height:18px;margin-left:4px;color:#20a464}
 .mr-profile-verified-badge svg{display:block;width:100%;height:100%}
+
+/* Nested navigation for the unified support center */
+.support-subnav{margin-top:0;padding:7px 0 10px;border-bottom:1px solid var(--border)}
+.support-subnav button{border-radius:11px}
+.profile-verification-admin-reply{flex:1 1 100%;min-width:180px;padding:9px 10px;border:1px solid var(--border);border-radius:9px;background:var(--bg-2);color:var(--text);font:inherit}
