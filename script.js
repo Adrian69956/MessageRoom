@@ -263,11 +263,6 @@ function renderSpecialMessage(target,value){
 
 function parsePollMessage(value){try{const p=JSON.parse(String(value).slice(5));return p&&p.v===1&&typeof p.question==="string"&&Array.isArray(p.options)?p:null;}catch(e){return null;}}
 const pollVoteCache=new Map();
-async function fetchPollVotes(messageId){
- const q=await sb.from("poll_votes").select("message_id,user_id,option_index,created_at").eq("message_id",messageId);
- if(q.error){toast("Не удалось загрузить голоса: "+q.error.message);return null;}
- pollVoteCache.set(messageId,q.data||[]);return q.data||[];
-}
 function pollStatsFor(poll,votes){
  const counts=poll.options.map((_,i)=>votes.filter(v=>v.option_index===i).length);
  const total=poll.multiple?new Set(votes.map(v=>v.user_id)).size:votes.length;
@@ -321,11 +316,12 @@ function pollPageHeader(title,onBack){
 let pollLongPressTimer=null;
 let pollLongPressSuppressed=false;
 function attachPollLongPress(wrap,message,poll,chat){
+ const markLongPress=()=>{pollLongPressSuppressed=true;setTimeout(()=>{pollLongPressSuppressed=false;},1400);};
  const start=e=>{
   if(e.pointerType==="mouse"&&e.button!==0)return;
   clearTimeout(pollLongPressTimer);
   pollLongPressTimer=setTimeout(()=>{
-   pollLongPressSuppressed=true;
+   markLongPress();
    showPollActionSheet(message,poll,chat);
   },560);
  };
@@ -335,7 +331,7 @@ function attachPollLongPress(wrap,message,poll,chat){
  wrap.addEventListener("pointerleave",stop);
  wrap.addEventListener("pointercancel",stop);
  wrap.addEventListener("contextmenu",e=>{
-  e.preventDefault();stop();pollLongPressSuppressed=true;showPollActionSheet(message,poll,chat);
+  e.preventDefault();stop();markLongPress();showPollActionSheet(message,poll,chat);
  });
  wrap.addEventListener("click",e=>{
   if(pollLongPressSuppressed){
@@ -445,7 +441,7 @@ async function openPollStats(message,poll){
  summary.replaceChildren(el("strong","poll-results-total",String(total)),el("span","poll-results-caption",total===1?"человек проголосовал": "человек проголосовало"));
  content.replaceChildren();
  const order=poll.options.map((option,index)=>({option,index,count:counts[index]||0})).sort((a,b)=>b.count-a.count||a.index-b.index);
- const votersVisible=votes.some(v=>v.user_id!==null&&v.user_id!==undefined) || message.sender_id===me.id;
+ const votersVisible=message.sender_id===me.id || (typeof poll.showVoters==="boolean"?poll.showVoters:poll.anonymous!==true);
  order.forEach(item=>{
   const percent=total?Math.round(item.count/total*100):0;
   const section=el("section","poll-result-option");
