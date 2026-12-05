@@ -44,7 +44,7 @@
     $id("warningReason").value = "Спам или навязчивая реклама";
     $id("warningCustom").value = "";
     $id("warningCustom").style.display = "none";
-    $id("restrictionHours").value = "24";
+    $id("restrictionPreset").value = "24";$id("restrictionHours").value = "24";$id("restrictionCustomHoursWrap").hidden=true;
     if($id("restrictedUsersPanel")){$id("restrictedUsersPanel").hidden=true;$id("restrictionIssuePanel").hidden=false;$id("restrictionIssueTab").classList.add("active");$id("restrictedUsersTab").classList.remove("active");}
     $id("restrictionReason").value = "";
     refreshStaffToolVisibility();
@@ -60,6 +60,8 @@
     targetUserId=data.id; targetUsername=data.username;
     showMsg("staffTargetInfo","Выбран: "+(data.display_name||"Пользователь")+" · @"+data.username);
   });
+  $id("restrictionPreset").addEventListener("change",()=>{const custom=$id("restrictionPreset").value==="custom";$id("restrictionCustomHoursWrap").hidden=!custom;if(!custom)$id("restrictionHours").value=$id("restrictionPreset").value;});
+
   $id("warningReason").addEventListener("change", () => {
     $id("warningCustom").style.display = $id("warningReason").value === "custom" ? "block" : "none";
   });
@@ -88,7 +90,8 @@
   });
   $id("issueRestriction").addEventListener("click", async () => {
     if (!targetUserId) { showMsg("staffTargetInfo","Сначала выбери пользователя.",true); return; }
-    const hours=Number($id("restrictionHours").value);
+    const preset=$id("restrictionPreset").value;
+    const hours=preset==="custom"?Number($id("restrictionHours").value):Number(preset);
     const reason=$id("restrictionReason").value.trim();
     if(!Number.isInteger(hours)||hours<1||hours>1000){showMsg("staffTargetInfo","Срок должен быть от 1 до 1000 часов.",true);return;}
     if(!reason){showMsg("staffTargetInfo","Укажи причину ограничения.",true);return;}
