@@ -80,6 +80,6 @@
   }
   const observer=new MutationObserver(markOfficialNames);
   observer.observe(screen,{childList:true,subtree:true,characterData:true});
-  document.addEventListener("click",()=>{if(document.getElementById("scrAccount")?.classList.contains("active")){refresh();markOfficialNames();}});
+  document.addEventListener("click",()=>{markOfficialNames();if(document.getElementById("scrAccount")?.classList.contains("active"))refresh();});
   refresh();markOfficialNames();
 })();
