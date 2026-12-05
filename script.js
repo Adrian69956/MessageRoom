@@ -3136,8 +3136,55 @@ function openChatReport(c){
  footer.append(cancel,send);panel.append(group,detail,footer);overlay.append(panel);overlay.addEventListener("click",e=>{if(e.target===overlay)overlay.remove();});document.body.append(overlay);
 }
 function mrOpenProfileSearch(c){
- mrSearchChatId=c.id;$("messageSearchModal").querySelector("header strong").textContent="Поиск в чате";$("messageSearchModal").querySelector(".mr-extra-hint").textContent="Поиск по сообщениям этой переписки";
- $("messageSearchQuery").value="";$("messageSearchResults").innerHTML="";mrOpenModal("messageSearchModal");$("messageSearchQuery").focus();
+ if(!c)return;
+ // Закрываем полноэкранную карточку и показываем поиск прямо в текущей переписке.
+ closeInfo();
+ if(currentId!==c.id)openChat(c.id);
+ let bar=$("chatInlineSearch");
+ if(!bar){
+  bar=el("section","chat-inline-search");bar.id="chatInlineSearch";
+  const head=el("div","chat-inline-search-head");
+  const field=el("input","");field.id="chatInlineSearchInput";field.type="search";field.placeholder="Поиск по сообщениям";field.autocomplete="off";
+  const close=el("button","chat-inline-search-close","×");close.type="button";close.setAttribute("aria-label","Закрыть поиск");
+  const results=el("div","chat-inline-search-results");results.id="chatInlineSearchResults";
+  head.append(field,close);bar.append(head,results);
+  close.addEventListener("click",()=>bar.remove());
+  field.addEventListener("input",()=>{
+   clearTimeout(mrInlineSearchTimer);
+   mrInlineSearchTimer=setTimeout(()=>mrRunInlineChatSearch(c.id,field.value,results),250);
+  });
+  const header=$("chatHeader");
+  if(header&&header.parentNode)header.parentNode.insertBefore(bar,header.nextSibling);
+ }
+ const field=$("chatInlineSearchInput");
+ if(field){field.value="";field.focus();}
+ $("chatInlineSearchResults").innerHTML='<div class="chat-inline-search-hint">Введите слово или фразу для поиска в этой переписке</div>';
+}
+let mrInlineSearchTimer=null;
+async function mrRunInlineChatSearch(chatId,query,results){
+ const q=String(query||"").trim();if(!q){results.innerHTML='<div class="chat-inline-search-hint">Введите слово или фразу для поиска</div>';return;}
+ results.innerHTML='<div class="chat-inline-search-hint">Ищем сообщения…</div>';
+ try{
+  const term=q.replace(/[%,()\\\\]/g," ").trim();if(!term){results.textContent="Введите текст для поиска";return;}
+  const {data,error}=await sb.from("messages").select("id,chat_id,sender_id,text,created_at,media_path,media_type,voice_path").eq("chat_id",chatId).or("text.ilike.%"+term+"%,media_path.ilike.%"+term+"%").order("created_at",{ascending:false}).limit(50);
+  if(error)throw error;
+  results.innerHTML="";
+  (data||[]).forEach(m=>{
+   const item=el("button","chat-inline-search-result");
+   const who=el("strong","",nameOf(m.sender_id));
+   const body=el("span","",m.text|| (m.media_path?"📎 Вложение":m.voice_path?"🎤 Голосовое сообщение":"Сообщение"));
+   const date=el("small","",new Date(m.created_at).toLocaleString("ru-RU"));
+   item.append(who,body,date);
+   item.addEventListener("click",()=>{
+    $("chatInlineSearch")?.remove();
+    const node=messagesBox.querySelector('.message[data-id="'+CSS.escape(m.id)+'"]');
+    if(node){node.scrollIntoView({behavior:"smooth",block:"center"});node.classList.add("search-result-highlight");setTimeout(()=>node.classList.remove("search-result-highlight"),1800);}
+    else toast("Сообщение найдено, но оно не загружено в текущую историю");
+   });
+   results.append(item);
+  });
+  if(!data?.length)results.textContent="Ничего не найдено";
+ }catch(error){results.textContent="Ошибка поиска: "+(error.message||"попробуйте ещё раз");}
 }
 function showProfileContentTab(c,tab){
  if(tab==="all") tab="media";
