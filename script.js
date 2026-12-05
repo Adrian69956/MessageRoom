@@ -334,8 +334,10 @@ function attachPollLongPress(wrap,message,poll,chat){
   }
  },true);
 }
-function showPollActionSheet(message,poll,chat){
+async function showPollActionSheet(message,poll,chat){
  const root=ensurePollScreenRoot();root.replaceChildren();root.dataset.page="actions";
+ const cached=pollVoteCache.has(message.id)?pollVoteCache.get(message.id):(await fetchPollVotes(message.id)||[]);
+ if(currentId!==chat.id){if(root.isConnected)root.remove();return;}
  const backdrop=el("div","poll-action-backdrop");
  backdrop.addEventListener("click",e=>{if(e.target===backdrop)closePollScreen();});
  const sheet=el("section","poll-action-sheet");
@@ -343,7 +345,6 @@ function showPollActionSheet(message,poll,chat){
  sheet.append(el("strong","poll-action-question",poll.question));
  const results=el("button","poll-action-button","Результаты опроса");results.type="button";
  results.addEventListener("click",()=>openPollStats(message,poll));sheet.append(results);
- const cached=pollVoteCache.get(message.id)||[];
  const mine=pollMineVotes(cached);
  if(poll.allowRevote!==false&&mine.length){
   const revote=el("button","poll-action-button poll-action-revote","↻ Переголосовать");revote.type="button";
