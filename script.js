@@ -837,7 +837,7 @@ async function mrProcessDeviceContacts(picked){
  await loadAll();
  const matchedIds=rows.map(row=>row.user_id).filter(Boolean);
  if(matchedIds.length){
-  const {data:matchedProfiles,error:matchedError}=await sb.from("profiles").select("id,display_name,username,avatar_url").in("id",matchedIds);
+  const {data:matchedProfiles,error:matchedError}=await sb.from("profiles").select("id,display_name,username,avatar_url,deleted_at").in("id",matchedIds);
   if(!matchedError)(matchedProfiles||[]).forEach(profile=>{profiles[profile.id]=profile;});
  }
  mrSaveDeviceContacts(rows);contactsPermissionPrompt.hidden=true;renderContacts(rows);
@@ -856,9 +856,10 @@ $("contactsSearch").addEventListener("input",()=>{
 });
 async function mrAddRegisteredContact(userId, details){
  if(!userId)throw new Error("Пользователь не найден.");
- const {data,error}=await sb.from("profiles").select("id,display_name,username,avatar_url").eq("id",userId).maybeSingle();
+ const {data,error}=await sb.from("profiles").select("id,display_name,username,avatar_url,deleted_at").eq("id",userId).maybeSingle();
  if(error)throw error;
  if(!data)throw new Error("Профиль пользователя не найден.");
+ if(data.deleted_at)throw new Error("Этот пользователь удалён из MessageRoom.");
  profiles[data.id]=data;
  const row={user_id:data.id,name:details?.name||data.display_name||"Контакт",email:details?.email||"",phone:details?.phone||""};
  const next=contactRows.filter(x=>x.user_id!==row.user_id);
@@ -2780,7 +2781,7 @@ function renderCreateChatPeople(list){const box=$("chatCreatePeople");box.innerH
 function createChoiceMark(selected){return el("span","chat-create-person-check",selected?"✓":"＋");}
 function createAvatarPreview(file){createChatAvatarFile=file;if(createChatAvatarPreviewUrl)URL.revokeObjectURL(createChatAvatarPreviewUrl);createChatAvatarPreviewUrl=file?URL.createObjectURL(file):null;const preview=$(createChatKind==="group"?"chatCreateGroupAvatarPreview":"chatCreateChannelAvatarPreview");preview.innerHTML="";if(createChatAvatarPreviewUrl){const img=document.createElement("img");img.src=createChatAvatarPreviewUrl;preview.append(img);}else preview.textContent="＋";}
 $("createChatVisible").addEventListener("click",openCreateChooser);
-$("chooseCreateGroup").addEventListener("click",async()=>{resetCreateChat("group");showCreatePane("createGroupPeople");const {data,error}=await sb.from("profiles").select("id,display_name,username,avatar_url").neq("id",me.id).order("display_name").limit(100);if(!error&&data)renderCreateChatPeople(data);});
+$("chooseCreateGroup").addEventListener("click",async()=>{resetCreateChat("group");showCreatePane("createGroupPeople");const {data,error}=await sb.from("profiles").select("id,display_name,username,avatar_url,deleted_at").is("deleted_at",null).neq("id",me.id).order("display_name").limit(100);if(!error&&data)renderCreateChatPeople(data);});
 $("chooseCreateChannel").addEventListener("click",()=>{resetCreateChat("channel");showCreatePane("createChannelDetails");});
 $("chooseAddByEmail").addEventListener("click",()=>{$("addByEmailInput").value="";$("addByEmailMessage").textContent="";$("addByEmailNext").disabled=true;showCreatePane("createByEmail");setTimeout(()=>$("addByEmailInput").focus(),50);});
 $("chooseAddByPhone").addEventListener("click",()=>{$("addByPhoneInput").value="+7";$("addByPhoneMessage").textContent="";$("addByPhoneNext").disabled=true;showCreatePane("createByPhone");setTimeout(()=>$("addByPhoneInput").focus(),50);});
@@ -2809,7 +2810,7 @@ $("chatCreateClose").addEventListener("click",closeCreateChat);
 document.querySelectorAll("[data-create-close]").forEach(b=>b.addEventListener("click",closeCreateChat));
 document.querySelectorAll("[data-create-back]").forEach(b=>b.addEventListener("click",()=>{const target=b.dataset.createBack;showCreatePane(target==="people"?"createGroupPeople":target==="channel"?"createChannelDetails":target==="chooser"?"createChooser":"createChooser");}));
 createOverlay.addEventListener("click",e=>{if(e.target===createOverlay)closeCreateChat();});
-$("chatCreateMemberSearch").addEventListener("input",()=>{clearTimeout(createChatSearchTimer);const q=$("chatCreateMemberSearch").value.trim().replace(/^@/,"");if(q.length<2){renderCreateChatPeople([]);return;}createChatSearchTimer=setTimeout(async()=>{const {data,error}=await sb.from("profiles").select("id,display_name,username,avatar_url").or("username.ilike.*"+q+"*,display_name.ilike.*"+q+"*").neq("id",me.id).limit(30);if(error){$("chatCreatePeople").textContent="Не удалось загрузить пользователей";return;}renderCreateChatPeople(data||[]);},250);});
+$("chatCreateMemberSearch").addEventListener("input",()=>{clearTimeout(createChatSearchTimer);const q=$("chatCreateMemberSearch").value.trim().replace(/^@/,"");if(q.length<2){renderCreateChatPeople([]);return;}createChatSearchTimer=setTimeout(async()=>{const {data,error}=await sb.from("profiles").select("id,display_name,username,avatar_url,deleted_at").is("deleted_at",null).or("username.ilike.*"+q+"*,display_name.ilike.*"+q+"*").neq("id",me.id).limit(30);if(error){$("chatCreatePeople").textContent="Не удалось загрузить пользователей";return;}renderCreateChatPeople(data||[]);},250);});
 $("groupPeopleNext").addEventListener("click",()=>{showCreatePane("createGroupDetails");$(createChatKind==="group"?"chatCreateGroupName":"chatCreateChannelName").focus();});
 const groupNameInput=$("chatCreateGroupName"),channelNameInput=$("chatCreateChannelName");
 function syncCreateNameButtons(){ $("groupCreateSubmit").disabled=!groupNameInput.value.trim(); $("channelDetailsNext").disabled=!channelNameInput.value.trim(); }
