@@ -1,7 +1,7 @@
 {
   "name": "messageroom-desktop",
-  "version": "1.0.2",
-  "description": "MessageRoom desktop application for Windows — version 1.0.2",
+  "version": "1.0.3",
+  "description": "MessageRoom desktop application for Windows — version 1.0.3",
   "main": "main.cjs",
   "private": true,
   "scripts": {
