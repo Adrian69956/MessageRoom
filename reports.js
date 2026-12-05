@@ -252,7 +252,7 @@
   document.getElementById("journalClose").addEventListener("click", () => journal.classList.remove("open"));
   journal.addEventListener("click", (event) => { if (event.target === journal) journal.classList.remove("open"); });
 
-  document.getElementById("supportFeedReportsBtn").addEventListener("click", () => {
+  window.openFeedReportQueue = () => {
     if (!canSeeQueue()) return;
     const layout = document.querySelector("#supportStaffView .support-staff-layout");
     if (layout) layout.style.display = "none";
@@ -260,7 +260,8 @@
     document.getElementById("supportFeedReportsBtn").classList.add("active");
     subscribe();
     loadQueue();
-  });
+  };
+  document.getElementById("supportFeedReportsBtn").addEventListener("click", window.openFeedReportQueue);
   document.getElementById("reportQueueClose").addEventListener("click", () => {
     queue.style.display = "none";
     const layout = document.querySelector("#supportStaffView .support-staff-layout");
