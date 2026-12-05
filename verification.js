@@ -68,5 +68,18 @@
     message(data||"Статус проверен.");
     if(typeof toast==="function")toast(data||"Статус проверен");
   });
-  refresh();
+  function markOfficialNames(){
+    if(!me?.id||!profiles?.[me.id])return;
+    const p=profiles[me.id];
+    ["acctNameView","setNameView"].forEach(id=>{
+      const target=document.getElementById(id);if(!target)return;
+      if(p.is_official&&!target.querySelector(".mr-official-badge")&&typeof officialAccountBadge==="function")target.append(officialAccountBadge());
+      const badge=typeof profileVerificationBadge==="function"?profileVerificationBadge(p):null;
+      if(badge&&!target.querySelector(".mr-profile-verified-badge"))target.append(badge);
+    });
+  }
+  const observer=new MutationObserver(markOfficialNames);
+  observer.observe(screen,{childList:true,subtree:true,characterData:true});
+  document.addEventListener("click",()=>{if(document.getElementById("scrAccount")?.classList.contains("active")){refresh();markOfficialNames();}});
+  refresh();markOfficialNames();
 })();
