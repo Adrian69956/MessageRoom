@@ -384,7 +384,7 @@ async function loadAll() {
 }
 async function loadProfiles(ids) {
   if (!ids.length) return;
-  const { data } = await sb.from("profiles").select("id, display_name, username, bio, allow_dm, avatar_url, last_seen_privacy, status, show_extra").in("id", ids);
+  const { data } = await sb.from("profiles").select("id, display_name, username, bio, allow_dm, avatar_url, last_seen_privacy, phone_privacy, status, show_extra").in("id", ids);
   (data || []).forEach((p) => { profiles[p.id] = p; });
 }
 async function loadBlocked() {
@@ -620,7 +620,7 @@ $("contactsPopupClose").addEventListener("click",hideContactsPopup);
 contactsPopup.addEventListener("click",e=>{if(e.target===contactsPopup)hideContactsPopup();});
 $("contactsFindEmail").addEventListener("click",()=>showContactsPopup("email"));
 $("contactsFindPhone").addEventListener("click",()=>showContactsPopup("phone"));
-$("contactsInviteOpen").addEventListener("click",()=>{showContactsPopup("invite");$("contactsInviteUrl").value=location.origin+location.pathname;});
+$("contactsInviteOpen").addEventListener("click",()=>{showContactsPopup("invite");$("contactsInviteUrl").value=location.origin+location.pathname+"?startchat="+encodeURIComponent(me.id);});
 $("contactsInviteCopy").addEventListener("click",()=>copyText($("contactsInviteUrl").value,"Ссылка скопирована"));
 function mrReadSavedContacts(){try{return JSON.parse(localStorage.getItem(contactsStorageKey())||"[]");}catch(_){return [];}}
 function mrSaveDeviceContacts(rows){contactRows=rows;try{localStorage.setItem(contactsStorageKey(),JSON.stringify(rows));}catch(_){}}
@@ -2744,9 +2744,9 @@ function fillPrivacy() {
 }
 [["lsPriv", "last_seen_privacy"], ["dmPriv", "allow_dm"], ["phonePriv", "phone_privacy"]].forEach(([name, col]) => {
   document.querySelectorAll('[name="' + name + '"]').forEach((r) => r.addEventListener("change", async () => {
-    const { error } = await sb.from("profiles").update({ [col]: r.value }).eq("id", me.id);
-    if (error) { note("privMsg", "Не сохранилось: " + error.message, true); fillPrivacy(); return; }
-    profiles[me.id][col] = r.value;
+    const { data, error } = await sb.from("profiles").update({ [col]: r.value }).eq("id", me.id).select("id, " + col).maybeSingle();
+    if (error || !data) { note("privMsg", "Не сохранилось: " + (error?.message || "профиль не обновлён"), true); fillPrivacy(); return; }
+    profiles[me.id][col] = data[col];
     note("privMsg", "Сохранено");
     if (col === "last_seen_privacy") refreshPresence();
   }));
