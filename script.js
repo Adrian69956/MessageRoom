@@ -131,7 +131,7 @@ function currentChat() { return chats.find((c) => c.id === currentId); }
 function profileIsDeleted(id) { const p = profiles[id]; return !!(p && p.deleted_at); }
 function nameOf(id) { const p = profiles[id]; if (p && p.deleted_at) return "Пользователь удалён"; return (p && p.display_name) || (id === me?.id ? "Вы" : "Пользователь"); }
 function otherUserId(c) { return c.members.find((id) => id !== me.id); }
-function chatTitle(c) { return c.type === "saved" ? "Избранное" : c.type === "private" ? nameOf(otherUserId(c)) : (c.title || "Чат"); }
+function chatTitle(c) { return c.type === "saved" ? "Избранное" : c.type === "private" ? nameOf(otherUserId(c)) : c.type === "notice" ? "Служебные уведомления" : (c.title || "Чат"); }
 function isBlockedChat(c) { return c.type === "private" && blocked.has(otherUserId(c)); }
 function verifiedChannelBadge(c){
  if(!c||c.type!=="channel"||!c.isVerified)return null;
@@ -605,7 +605,7 @@ function chatItem(c) {
   const top = el("div", "chat-top");
   const nm = el("div", "chat-name");
   nm.append(el("span", "nm", title));
-  if (isSystemChat(c)) nm.append(svgEl(ICONS.verified, "vbadge"));
+  if (isSystemChat(c) && !c.isOfficial) nm.append(svgEl(ICONS.verified, "vbadge"));
   if (c.isOfficial || (c.type==="private" && profiles[otherUserId(c)]?.is_official)) nm.append(officialAccountBadge());
   const badgeProfile=c.type==="private"?profiles[otherUserId(c)]:null;const profileBadge=profileVerificationBadge(badgeProfile);if(profileBadge)nm.append(profileBadge);
   const listVerified=verifiedChannelBadge(c);if(listVerified)nm.append(listVerified);
@@ -926,7 +926,7 @@ function renderHeader() {
   if (!c) return;
   headName.innerHTML = "";
   headName.append(el("span", "nm", chatTitle(c)));
-  if (isSystemChat(c)) headName.append(svgEl(ICONS.verified, "vbadge"));
+  if (isSystemChat(c) && !c.isOfficial) headName.append(svgEl(ICONS.verified, "vbadge"));
   if (c.isOfficial || (c.type==="private" && profiles[otherUserId(c)]?.is_official)) headName.append(officialAccountBadge());
   const headerProfile=c.type==="private"?profiles[otherUserId(c)]:null;const headerProfileBadge=profileVerificationBadge(headerProfile);if(headerProfileBadge)headName.append(headerProfileBadge);
   const headerVerified=verifiedChannelBadge(c);if(headerVerified)headName.append(headerVerified);
