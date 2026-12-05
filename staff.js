@@ -127,6 +127,18 @@
     detail.append(el("p","","Регистрация: "+(p.created_at?new Date(p.created_at).toLocaleString("ru-RU"):"нет данных")));
     detail.append(el("p","","Последний вход: "+(p.last_sign_in_at?new Date(p.last_sign_in_at).toLocaleString("ru-RU"):"нет данных")));
     detail.append(el("p","","Жалобы на публикации: "+data.post_reports+" · Жалобы на чаты: "+data.chat_reports));
+    if(p.banned){
+      const unblock=el("button","save-btn","Снять блокировку мессенджера");
+      unblock.type="button";
+      unblock.addEventListener("click",async()=>{
+        if(!confirm("Снять блокировку с @"+p.username+"?"))return;
+        unblock.disabled=true;
+        const {error}=await sb.rpc("admin_set_banned",{target:userId,value:false});
+        if(error){unblock.disabled=false;toast("Не удалось снять блокировку: "+error.message);return;}
+        toast("Блокировка снята");loadRestrictedUsers();loadRestrictedUserDetail(userId);
+      });
+      detail.append(unblock);
+    }
     detail.append(el("h4","","История ограничений"));
     (data.restrictions||[]).forEach(r=>detail.append(el("p","",({posts:"Публикации",comments:"Комментарии",media:"Медиа",chats:"Все чаты"}[r.type]||r.type)+" · "+r.reason+" · "+new Date(r.created_at).toLocaleString("ru-RU")+" — "+new Date(r.expires_at).toLocaleString("ru-RU")+(r.active?" · активно":r.revoked_at?" · снято":" · истекло"))));
     detail.append(el("h4","","Предупреждения"));
