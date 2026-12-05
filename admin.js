@@ -175,6 +175,7 @@ function selectAdminTab(tab){
   document.querySelectorAll("[data-admin-tab]").forEach(button=>button.classList.toggle("active",button.dataset.adminTab===tab));
   document.querySelectorAll("[data-admin-panel]").forEach(panel=>{panel.hidden=panel.dataset.adminPanel!==tab;});
   if(tab==="deletion")loadDeletionRequests();
+  if(tab==="donations")loadDonationAlertsInbox();
 }
 document.querySelectorAll("[data-admin-tab]").forEach(button=>button.addEventListener("click",()=>selectAdminTab(button.dataset.adminTab)));
 async function loadDeletionRequests(){
@@ -347,3 +348,59 @@ postPolicySave.addEventListener("click", async () => {
     if(action==="journal")document.getElementById("railJournal")?.click();
   }));
 })();
+
+
+// ---------- DonationAlerts: список добровольной поддержки ----------
+const daRefresh = document.getElementById("daRefresh");
+const daStatus = document.getElementById("daStatus");
+const daDonations = document.getElementById("daDonations");
+async function loadDonationAlertsInbox() {
+  if (!daDonations || !window.appStatus?.is_admin) return;
+  daRefresh.disabled = true;
+  daStatus.textContent = "Загружаем донаты…";
+  daDonations.textContent = "";
+  try {
+    const { data, error } = await sb.functions.invoke("donationalerts-admin", { body: { action: "list" } });
+    if (error || data?.error) throw new Error(data?.error || error?.message || "Неизвестная ошибка");
+    const rows = data?.donations || [];
+    daDonations.innerHTML = "";
+    if (!rows.length) daDonations.append(el("div", "list-note", "Донатов пока нет."));
+    rows.forEach(donation => {
+      const row = el("article", "admin-deletion-row");
+      row.append(
+        el("strong", "", (donation.donor_name || "Аноним") + " · " + Number(donation.amount || 0).toLocaleString("ru-RU") + " " + (donation.currency || "")),
+        el("small", "", (donation.donated_at ? new Date(donation.donated_at).toLocaleString("ru-RU") : "Дата не указана") + " · ID " + donation.donation_id),
+        el("div", "admin-conversation-text", donation.message || "Без сообщения")
+      );
+      if (donation.reviewed_at) {
+        row.append(el("span", "admin-deletion-status", "Просмотрено · " + new Date(donation.reviewed_at).toLocaleString("ru-RU")));
+      } else {
+        const actions = el("div", "admin-deletion-actions");
+        const reviewed = el("button", "save-btn secondary", "Отметить просмотренным");
+        reviewed.type = "button";
+        reviewed.addEventListener("click", async () => {
+          reviewed.disabled = true;
+          const { data: result, error: reviewError } = await sb.functions.invoke("donationalerts-admin", { body: { action: "review", donationId: donation.donation_id } });
+          if (reviewError || result?.error) {
+            adminNote(daStatus, "Не удалось отметить: " + (result?.error || reviewError?.message || "ошибка"), true);
+            reviewed.disabled = false;
+            return;
+          }
+          await loadDonationAlertsInbox();
+        });
+        actions.append(reviewed);
+        row.append(actions);
+      }
+      daDonations.append(row);
+    });
+    daStatus.textContent = "Загружено донатов: " + rows.length + ".";
+    daStatus.className = "settings-msg";
+  } catch (error) {
+    daStatus.textContent = "Ошибка: " + (error.message || error);
+    daStatus.className = "settings-msg error";
+    daDonations.textContent = "Не удалось получить данные DonationAlerts.";
+  } finally {
+    daRefresh.disabled = false;
+  }
+}
+if (daRefresh) daRefresh.addEventListener("click", loadDonationAlertsInbox);
