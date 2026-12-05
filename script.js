@@ -2490,7 +2490,7 @@ function showScreen(id) {
   if (id === "scrNotif") fillNotif();
   if (id === "scrAppearance") fillAppearance();
 }
-function go(id) { closeMenus(); screenStack = [id]; showScreen(id); }
+function go(id) { closeMenus(); if (["scrChats","scrContacts","scrArchive","scrSettings"].includes(id)) screenStack = [id]; else screenStack.push(id); showScreen(id); }
 function back() { if (screenStack.length > 1) screenStack.pop(); showScreen(screenStack[screenStack.length - 1]); }
 document.querySelectorAll("[data-back]").forEach((b) => b.addEventListener("click", back));
 document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => go(b.dataset.go)));
