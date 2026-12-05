@@ -431,6 +431,18 @@ async function handleSession(user) {
     return;
   }
   hideStatusScreen();
+  // Owner account exemption: this account may use MessageRoom without phone verification.
+  if (String(user.email || "").trim().toLowerCase() === "adrian.litvinov.00@mail.ru") {
+    if (!prof.username) {
+      pendingUser = user;
+      pendingProfile = prof;
+      showAuth();
+      setAuthMode("setup");
+      return;
+    }
+    enterApp(user, prof);
+    return;
+  }
   const { data: phoneState, error: phoneStateError } = await sb.functions.invoke("phone-verification", {
     body: { action: "state" }
   });
