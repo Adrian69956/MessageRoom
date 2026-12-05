@@ -88,7 +88,7 @@
     if(!me?.id)return;
     const {data,error}=await sb.rpc("get_my_enforcement_status");
     if(error){enforcementState.textContent="Не удалось загрузить статус ограничений: "+error.message;return;}
-    window.__mrChatRestricted=(data?.restrictions||[]).some(item=>item.type==="chats");
+    window.__mrChatRestricted=!!data?.banned||(data?.restrictions||[]).some(item=>item.type==="chats");
     if(data?.banned){
       enforcementState.textContent="Ваш доступ к мессенджеру заблокирован после третьего предупреждения за одну и ту же причину. Подайте апелляцию ниже.";
       appealBox.hidden=false;
