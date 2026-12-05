@@ -2,7 +2,9 @@ $ErrorActionPreference = "Stop"
 $Here = Split-Path -Parent $MyInvocation.MyCommand.Path
 Write-Host "MessageRoom Windows Storage Sync setup" -ForegroundColor Cyan
 $Url = Read-Host "Supabase Project URL (https://PROJECT.supabase.co)"
-$Key = Read-Host "Supabase service_role key - keep it private"
+$SecureKey = Read-Host "Supabase service_role key - input is hidden" -AsSecureString
+$Ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($SecureKey)
+try { $Key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($Ptr) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($Ptr) }
 $Folder = Read-Host "Local folder [default: $env:USERPROFILE\MessageRoomFiles]"
 if ([string]::IsNullOrWhiteSpace($Folder)) { $Folder = Join-Path $env:USERPROFILE "MessageRoomFiles" }
 if ($Url -notmatch '^https://[^/]+$' -or [string]::IsNullOrWhiteSpace($Key)) { throw "Invalid URL or key." }
