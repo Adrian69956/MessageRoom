@@ -45,6 +45,7 @@
     $id("warningCustom").value = "";
     $id("warningCustom").style.display = "none";
     $id("restrictionHours").value = "24";
+    if($id("restrictedUsersPanel")){$id("restrictedUsersPanel").hidden=true;$id("restrictionIssuePanel").hidden=false;$id("restrictionIssueTab").classList.add("active");$id("restrictedUsersTab").classList.remove("active");}
     $id("restrictionReason").value = "";
     refreshStaffToolVisibility();
     staffOverlay.classList.add("open");
@@ -70,7 +71,7 @@
     const btn=$id("issueWarning");btn.disabled=true;
     const {error}=await sb.rpc("staff_issue_warning",{target:targetUserId,warning_reason:reason});
     btn.disabled=false;
-    if(error){showMsg("staffTargetInfo","Не удалось выдать предупреждение: "+error.message,true);return;}
+    if(error){showMsg("staffTargetInfo","Не удалось выдать предупреждение: "+(error.message==="warning_limit_reached"?"За эту причину уже выдано три предупреждения.":error.message),true);return;}
     staffOverlay.classList.remove("open");toast("Предупреждение выдано");
   });
   $id("sendPersonalNotice").addEventListener("click", async () => {
@@ -89,7 +90,7 @@
     if (!targetUserId) { showMsg("staffTargetInfo","Сначала выбери пользователя.",true); return; }
     const hours=Number($id("restrictionHours").value);
     const reason=$id("restrictionReason").value.trim();
-    if(!Number.isInteger(hours)||hours<1||hours>24){showMsg("staffTargetInfo","Срок должен быть от 1 до 24 часов.",true);return;}
+    if(!Number.isInteger(hours)||hours<1||hours>1000){showMsg("staffTargetInfo","Срок должен быть от 1 до 1000 часов.",true);return;}
     if(!reason){showMsg("staffTargetInfo","Укажи причину ограничения.",true);return;}
     const btn=$id("issueRestriction");btn.disabled=true;
     const {error}=await sb.rpc("admin_set_restriction",{
@@ -99,6 +100,40 @@
     if(error){showMsg("staffTargetInfo","Не удалось применить ограничение: "+error.message,true);return;}
     staffOverlay.classList.remove("open");toast("Ограничение применено");
   });
+  async function loadRestrictedUsers(){
+    const status=$id("restrictedUsersStatus"),list=$id("restrictedUsersList"),detail=$id("restrictedUserDetail");
+    status.textContent="Загружаем ограниченных пользователей…";list.innerHTML="";detail.hidden=true;
+    const {data,error}=await sb.rpc("owner_list_restricted_users");
+    if(error){status.textContent="Не удалось загрузить список: "+error.message;return;}
+    const people=Array.isArray(data)?data:[];
+    status.textContent=people.length?"Пользователей с активными ограничениями: "+people.length:"Сейчас ограниченных пользователей нет.";
+    people.forEach(person=>{
+      const row=el("button","admin-user-row");
+      row.type="button";
+      row.append(el("div","chat-name",(person.display_name||"Пользователь")+" · @"+(person.username||"—")));
+      row.append(el("div","chat-last",(person.banned?"Заблокирован":"Активных ограничений: "+person.active_restrictions)+" · Предупреждений: "+person.warnings));
+      row.append(el("div","chat-last",person.last_reason||"Причина не указана"));
+      row.addEventListener("click",()=>loadRestrictedUserDetail(person.user_id));
+      list.append(row);
+    });
+  }
+  async function loadRestrictedUserDetail(userId){
+    const detail=$id("restrictedUserDetail");detail.hidden=false;detail.textContent="Загружаем подробную информацию…";
+    const {data,error}=await sb.rpc("owner_get_restricted_user_detail",{p_user_id:userId});
+    if(error){detail.textContent="Не удалось загрузить данные: "+error.message;return;}
+    const p=data.profile||{};detail.innerHTML="";
+    detail.append(el("h3","",((p.display_name||"Пользователь")+" · @"+(p.username||"—"))));
+    detail.append(el("p","","Статус: "+(p.banned?"заблокирован":"ограничения действуют/история")));
+    detail.append(el("p","","Регистрация: "+(p.created_at?new Date(p.created_at).toLocaleString("ru-RU"):"нет данных")));
+    detail.append(el("p","","Последний вход: "+(p.last_sign_in_at?new Date(p.last_sign_in_at).toLocaleString("ru-RU"):"нет данных")));
+    detail.append(el("p","","Жалобы на публикации: "+data.post_reports+" · Жалобы на чаты: "+data.chat_reports));
+    detail.append(el("h4","","История ограничений"));
+    (data.restrictions||[]).forEach(r=>detail.append(el("p","",({posts:"Публикации",comments:"Комментарии",media:"Медиа",chats:"Все чаты"}[r.type]||r.type)+" · "+r.reason+" · "+new Date(r.created_at).toLocaleString("ru-RU")+" — "+new Date(r.expires_at).toLocaleString("ru-RU")+(r.active?" · активно":r.revoked_at?" · снято":" · истекло"))));
+    detail.append(el("h4","","Предупреждения"));
+    (data.warnings||[]).forEach(w=>detail.append(el("p","",w.reason+" · "+new Date(w.created_at).toLocaleString("ru-RU"))));
+  }
+  $id("restrictionIssueTab").addEventListener("click",()=>{$id("restrictionIssuePanel").hidden=false;$id("restrictedUsersPanel").hidden=true;$id("restrictionIssueTab").classList.add("active");$id("restrictedUsersTab").classList.remove("active");});
+  $id("restrictedUsersTab").addEventListener("click",()=>{$id("restrictionIssuePanel").hidden=true;$id("restrictedUsersPanel").hidden=false;$id("restrictionIssueTab").classList.remove("active");$id("restrictedUsersTab").classList.add("active");loadRestrictedUsers();});
   $id("staffToolsClose").addEventListener("click",()=>staffOverlay.classList.remove("open"));
   staffOverlay.addEventListener("click",e=>{if(e.target===staffOverlay)staffOverlay.classList.remove("open");});
   $id("railStaff").addEventListener("click",()=>openStaffAction());
