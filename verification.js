@@ -1,13 +1,15 @@
 // Profile verification: free application, owner approval, fixed 90-day term.
 (() => {
-  const screen = document.querySelector("#scrAccount .screen-body");
+  const screen = document.querySelector("#scrSettings .screen-body");
   if (!screen || document.getElementById("profileVerificationCard")) return;
   const card = document.createElement("section");
   card.className = "form mr-profile-verification-card";
   card.id = "profileVerificationCard";
-  card.innerHTML = '<div class="form-title">Подтверждение аккаунта</div><p class="hint">Подайте бесплатную заявку. После одобрения галочка будет действовать 90 дней. Решение приходит в «Центр обращений».</p><div id="profileVerificationState" class="settings-msg">Проверяем статус…</div><textarea id="profileVerificationReason" rows="3" maxlength="1500" placeholder="Расскажите, почему ваш аккаунт стоит подтвердить (не менее 10 символов)"></textarea><div class="mr-verification-actions"><button type="button" class="save-btn secondary" id="profileVerificationCheck">Узнать срок действия</button><button type="button" class="save-btn" id="profileVerificationSubmit">Отправить заявку</button></div>';
+  card.innerHTML = '<div class="form-title">Подтверждение аккаунта</div><p class="hint">Подайте бесплатную заявку на подтверждение профиля. После одобрения галочка будет действовать 90 дней. Решение и переписка появятся в «Центре обращений».</p><div id="profileVerificationState" class="settings-msg">Проверяем статус…</div><textarea id="profileVerificationReason" rows="3" maxlength="1500" placeholder="Расскажите, почему ваш аккаунт стоит подтвердить (не менее 10 символов)"></textarea><div class="mr-verification-actions"><button type="button" class="save-btn secondary" id="profileVerificationCheck">Узнать срок действия</button><button type="button" class="save-btn" id="profileVerificationSubmit">Отправить заявку</button></div>';
   const profileCard = screen.querySelector(".profile-card");
-  if (profileCard?.nextSibling) screen.insertBefore(card, profileCard.nextSibling); else screen.prepend(card);
+  const settingsLists = [...screen.querySelectorAll(".tg-list")];
+  const anchor = settingsLists[1] || profileCard;
+  if (anchor?.nextSibling) screen.insertBefore(card, anchor.nextSibling); else screen.append(card);
   const state = card.querySelector("#profileVerificationState");
   const reason = card.querySelector("#profileVerificationReason");
   const submit = card.querySelector("#profileVerificationSubmit");
@@ -80,6 +82,6 @@
   }
   const observer=new MutationObserver(markOfficialNames);
   observer.observe(screen,{childList:true,subtree:true,characterData:true});
-  document.addEventListener("click",()=>{markOfficialNames();if(document.getElementById("scrAccount")?.classList.contains("active"))refresh();});
+  document.addEventListener("click",()=>{markOfficialNames();if(document.getElementById("scrSettings")?.classList.contains("active"))refresh();});
   refresh();markOfficialNames();
 })();
