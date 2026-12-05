@@ -182,19 +182,19 @@
       return;
     }
     if(root==="chats"){
-      addSub("Группы",()=>openChatReports("group"),true);
+      const groupsButton=addSub("Группы",()=>openChatReports("group"),true);groupsButton.dataset.chatReportType="group";
       const feed=$id("supportFeedReportsBtn");
       if(feed){
         feed.textContent="Лента";feed.style.display=(isOwner()||isModerator())?"inline-flex":"none";feed.classList.remove("active");
-        sub.append(feed);
+        sub.append(feed);feed.addEventListener("click",()=>{sub.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===feed));});
       }
-      addSub("Каналы",()=>openChatReports("channel"));
+      const channelsButton=addSub("Каналы",()=>openChatReports("channel"));channelsButton.dataset.chatReportType="channel";
       openChatReports("group");
       return;
     }
     if(root==="verification" && isOwner()){
-      addSub("Аккаунты",()=>openProfileVerificationQueue(),true);
-      addSub("Каналы",()=>openChannelVerificationQueue());
+      const accountsButton=addSub("Аккаунты",()=>openProfileVerificationQueue(),true);accountsButton.dataset.verificationSection="accounts";
+      const verificationChannelsButton=addSub("Каналы",()=>openChannelVerificationQueue());verificationChannelsButton.dataset.verificationSection="channels";
       openProfileVerificationQueue();
       return;
     }
@@ -530,12 +530,10 @@
   function openChatReports(type){
     if(!isSupportStaff())return;
     chatReportType=type;
-    const panel=ensureChatReportPanel(),layout=document.querySelector("#supportStaffView .support-staff-layout"),feedQueue=$id("reportQueueOverlay");
+    const panel=ensureChatReportPanel(),feedQueue=$id("reportQueueOverlay");
     if(feedQueue)feedQueue.style.display="none";
-    if(channelVerificationPanel)channelVerificationPanel.style.display="none";
-    if(layout)layout.style.display="none";
-    panel.style.display="block";
-    $id("supportCategoryTabs").querySelectorAll("button").forEach(button=>button.classList.toggle("active",button.dataset.chatReportType===type));
+    activateSupportPanel(panel);
+    ensureSupportSubnav().querySelectorAll("[data-chat-report-type]").forEach(button=>button.classList.toggle("active",button.dataset.chatReportType===type));
     loadChatReports();
   }
   function ensureChannelVerificationPanel(){
@@ -568,9 +566,9 @@
   }
   function openChannelVerificationQueue(){
     if(!isOwner())return;
-    const panel=ensureChannelVerificationPanel(),layout=document.querySelector("#supportStaffView .support-staff-layout"),feedQueue=$id("reportQueueOverlay");
-    if(feedQueue)feedQueue.style.display="none";if(chatReportPanel)chatReportPanel.style.display="none";if(layout)layout.style.display="none";panel.style.display="block";
-    $id("supportCategoryTabs").querySelectorAll("button").forEach(button=>button.classList.toggle("active",button.dataset.channelVerification==="true"));
+    const panel=ensureChannelVerificationPanel(),feedQueue=$id("reportQueueOverlay");
+    if(feedQueue)feedQueue.style.display="none";activateSupportPanel(panel);
+    ensureSupportSubnav().querySelectorAll("[data-verification-section]").forEach(button=>button.classList.toggle("active",button.dataset.verificationSection==="channels"));
     loadChannelVerificationRequests();
   }
   async function loadStaffTickets(){
