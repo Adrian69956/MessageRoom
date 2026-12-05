@@ -815,6 +815,7 @@ $("contactsPopupClose").addEventListener("click",hideContactsPopup);
 contactsPopup.addEventListener("click",e=>{if(e.target===contactsPopup)hideContactsPopup();});
 $("contactsFindEmail").addEventListener("click",()=>showContactsPopup("email"));
 $("contactsFindPhone").addEventListener("click",()=>showContactsPopup("phone"));
+$("contactsDeviceImport").addEventListener("click",requestDeviceContacts);
 $("contactsInviteOpen").addEventListener("click",()=>{showContactsPopup("invite");$("contactsInviteUrl").value=location.origin+location.pathname+"?startchat="+encodeURIComponent(me.id);});
 $("contactsInviteCopy").addEventListener("click",()=>copyText($("contactsInviteUrl").value,"Ссылка скопирована"));
 function mrReadSavedContacts(){try{return JSON.parse(localStorage.getItem(contactsStorageKey())||"[]");}catch(_){return [];}}
@@ -864,10 +865,34 @@ async function mrProcessDeviceContacts(picked){
  hideContactsPopup();contactsStatus.textContent="Импортировано: "+rows.length+" · в MessageRoom: "+registered+" · не найдены или недоступны по настройкам приватности: "+(rows.length-registered);
 }
 async function requestDeviceContacts(){
- if(!navigator.contacts||typeof navigator.contacts.select!=="function"){contactsStatus.textContent="Автоматический доступ к адресной книге недоступен в этом приложении. Нажмите ＋ и добавьте контакт по почте или телефону.";return;}
+ if(!navigator.contacts||typeof navigator.contacts.select!=="function"){
+  $("contactsVcardFile").click();
+  contactsStatus.textContent="Выберите экспортированный файл контактов .vcf из адресной книги устройства.";
+  return;
+ }
  try{const picked=await navigator.contacts.select(["name","email","tel"],{multiple:true});contactsGranted=true;await mrProcessDeviceContacts(picked);}
- catch(e){contactsStatus.textContent=e.name==="AbortError"?"Доступ не предоставлен. Нажмите «Выбрать контакты», чтобы попробовать снова.":"Не удалось получить контакты.";}
+ catch(e){contactsStatus.textContent=e.name==="AbortError"?"Выбор контактов отменён.":"Не удалось получить контакты.";}
 }
+function mrParseVCard(text){
+ const unfolded=String(text||"").replace(/\r?\n[ \t]/g,"");
+ return unfolded.split(/BEGIN:VCARD/i).slice(1).map(block=>{
+  const lines=block.split(/\r?\n/),row={name:"",email:"",phone:""};
+  for(const line of lines){
+   const sep=line.indexOf(":");if(sep<0)continue;
+   const key=line.slice(0,sep).split(";")[0].toUpperCase(),value=line.slice(sep+1).replace(/\\n/gi," ").replace(/\\,/g,",").trim();
+   if(key==="FN"||key==="N"){if(!row.name)row.name=value.replace(/;/g," ").trim();}
+   if(key==="EMAIL"&&!row.email)row.email=value;
+   if(key==="TEL"&&!row.phone)row.phone=value;
+  }
+  return row;
+ }).filter(row=>row.name||row.email||row.phone);
+}
+$("contactsVcardFile").addEventListener("change",async event=>{
+ const file=event.target.files?.[0];if(!file)return;
+ try{const rows=mrParseVCard(await file.text());if(!rows.length)throw new Error("В файле не найдены контакты.");await mrProcessDeviceContacts(rows);}
+ catch(error){contactsStatus.textContent="Не удалось импортировать контакты: "+(error.message||error);}
+ finally{event.target.value="";}
+});
 $("contactsSearch").addEventListener("input",()=>{
  const q=$("contactsSearch").value.trim().replace(/^@/,"").toLowerCase();
  if(!q){renderContacts(contactRows);return;}
