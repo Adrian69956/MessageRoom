@@ -109,7 +109,7 @@
   refreshEnforcement();
   const observer=new MutationObserver(markOfficialNames);
   observer.observe(screen,{childList:true,subtree:true,characterData:true});
-  document.addEventListener("click",()=>{markOfficialNames();});
+  document.addEventListener("click",(event)=>{markOfficialNames();if(event.target.closest('[data-rail="scrSettings"]')){refresh();refreshEnforcement();}});
   document.addEventListener("visibilitychange",()=>{if(!document.hidden&&document.getElementById("scrSettings")?.classList.contains("active")){refresh();refreshEnforcement();}});
   refresh();markOfficialNames();
 })();
