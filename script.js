@@ -132,6 +132,24 @@ function nameOf(id) { const p = profiles[id]; return p ? p.display_name : "По�
 function otherUserId(c) { return c.members.find((id) => id !== me.id); }
 function chatTitle(c) { return c.type === "saved" ? "Избранное" : c.type === "private" ? nameOf(otherUserId(c)) : (c.title || "Чат"); }
 function isBlockedChat(c) { return c.type === "private" && blocked.has(otherUserId(c)); }
+function verifiedChannelBadge(c){
+ if(!c||c.type!=="channel"||!c.isVerified)return null;
+ const badge=el("button","mr-verified-badge");badge.type="button";badge.title="Канал подтверждён в MessageRoom";badge.setAttribute("aria-label","Канал подтверждён в MessageRoom");
+ badge.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 14.7 4l3.2-.2.9 3 2.7 1.8-1.1 3.1 1.1 3.1-2.7 1.8-.9 3-3.2-.2L12 21.2 9.3 19l-3.2.2-.9-3-2.7-1.8 1.1-3.1-1.1-3.1 2.7-1.8.9-3 3.2.2z" fill="currentColor"/><path d="m7.8 12.1 2.7 2.7 5.8-6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ badge.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();const existing=badge.querySelector(".mr-verified-popover");if(existing){existing.remove();return;}const pop=el("span","mr-verified-popover","Этот канал подтверждён в MessageRoom");badge.append(pop);const close=e=>{if(!badge.contains(e.target)){pop.remove();document.removeEventListener("click",close,true);}};setTimeout(()=>document.addEventListener("click",close,true),0);});
+ return badge;
+}
+function openChannelVerificationRequest(c){
+ if(!c||c.type!=="channel"||c.role!=="owner"){toast("Подать заявку может владелец канала");return;}
+ if(c.isVerified){toast("Канал уже подтверждён");return;}
+ const overlay=el("div","mr-verification-overlay"),panel=el("section","mr-verification-panel");
+ panel.append(el("h3","","Заявка на подтверждение канала"),el("p","","Укажите официальные источники, по которым администрация сможет подтвердить принадлежность канала организации или проекту."));
+ const makeField=(label,tag,placeholder,max,rows)=>{const wrap=el("label","mr-verification-field",label),field=el(tag);field.maxLength=max;field.placeholder=placeholder;if(rows)field.rows=rows;if(tag==="input")field.type=label==="Официальный сайт"?"url":"text";wrap.append(field);panel.append(wrap);return field;};
+ const org=makeField("Название организации или проекта","input","Официальное название",120),site=makeField("Официальный сайт","input","https://example.com",300),social=makeField("Официальные страницы в других соцсетях","textarea","Ссылки на подтверждённые страницы",1000,2),details=makeField("Дополнительная информация","textarea","Расскажите о связи канала с организацией",1500,3);
+ const status=el("div","mr-verification-status",""),actions=el("div","mr-verification-actions"),cancel=el("button","link-btn","Отмена"),send=el("button","save-btn","Отправить заявку");cancel.type=send.type="button";cancel.addEventListener("click",()=>overlay.remove());
+ send.addEventListener("click",async()=>{send.disabled=true;status.textContent="Отправляем заявку…";const {error}=await sb.rpc("submit_channel_verification_request",{p_chat_id:c.id,p_organization_name:org.value.trim(),p_website_url:site.value.trim(),p_social_links:social.value.trim(),p_details:details.value.trim()});if(error){status.textContent=({channel_owner_only:"Только владелец канала может подать заявку.",channel_must_be_public:"Сначала сделайте канал публичным и задайте ему ссылку.",verification_pending:"Заявка уже находится на рассмотрении.",already_verified:"Канал уже подтверждён.",invalid_website_url:"Укажите действительный адрес сайта с https://."}[error.message]||("Не удалось отправить: "+error.message));send.disabled=false;return;}overlay.remove();toast("Заявка отправлена на проверку");});
+ actions.append(cancel,send);panel.append(status,actions);overlay.append(panel);overlay.addEventListener("click",e=>{if(e.target===overlay)overlay.remove();});document.body.append(overlay);
+}
 function isSystemChat(c) { return c.type === "system" || c.type === "notice"; }
 function canWrite(c) { if (!c || isBlockedChat(c) || c.type === "notice") return false; if (isSystemChat(c)) return !!window.appStatus.is_admin; if (c.type === "channel") return ["owner","admin"].includes(c.role); return c.memberSettings ? c.memberSettings.can_send_messages !== false : true; }
 function lastMessage(c) { return c.messages[c.messages.length - 1]; }
@@ -345,7 +363,7 @@ async function loadAll() {
   const previousChats = new Map(chats.map(c => [c.id, c]));
   const readEpochAtLoad = new Map(chats.map(c => [c.id, readEpoch[c.id] || 0]));
   const { data: rows, error } = await sb.from("chat_members")
-    .select("chat_id, user_id, pinned, archived, muted, cleared_at, last_read_at, role, can_send_messages, can_send_media, can_add_members, can_pin_messages, can_change_info, chats(id, type, title, description, photo_path, visibility, username, join_approval, history_visible, slow_mode_seconds, reactions_enabled, can_send_media, allowed_reactions, allow_polls, allow_links, protect_content, sign_messages, hide_member_list, username_changed_at, created_at)");
+    .select("chat_id, user_id, pinned, archived, muted, cleared_at, last_read_at, role, can_send_messages, can_send_media, can_add_members, can_pin_messages, can_change_info, chats(id, type, title, description, photo_path, visibility, username, join_approval, history_visible, slow_mode_seconds, reactions_enabled, can_send_media, allowed_reactions, allow_polls, allow_links, protect_content, sign_messages, hide_member_list, username_changed_at, created_at, is_verified, verified_at)");
   if (error) { console.error(error); return; }
   const ids = [...new Set(rows.map((r) => r.chat_id))];
   const userIds = [...new Set(rows.map((r) => r.user_id).concat(me.id, [...blocked]))];
@@ -358,7 +376,7 @@ async function loadAll() {
     const others = group.filter((r) => r.user_id !== me.id);
     const clearedAt = mine.cleared_at ? new Date(mine.cleared_at).getTime() : 0;
     return {
-      id: id, type: mine.chats.type, title: mine.chats.title, description: mine.chats.description || "", visibility: mine.chats.visibility || "private", username: mine.chats.username || null, joinApproval: !!mine.chats.join_approval, historyVisible: mine.chats.history_visible !== false, slowModeSeconds: mine.chats.slow_mode_seconds || 0, canSendMedia: mine.chats.can_send_media !== false, reactionsEnabled: mine.chats.reactions_enabled !== false, allowedReactions: mine.chats.type === "private" ? ["❤️","👍","🔥","😂","😮","👎","🎉","😁","😢","😡","🥰","😍","🤔","👏","🙌","🙏","💯","✨","💔","🥳","😎","🤩","😭","🤝","🫶"] : (mine.chats.allowed_reactions || ["❤️","👍","👎","🔥","🎉","😁","😢","😡"]), allowPolls:mine.chats.allow_polls!==false, allowLinks:mine.chats.allow_links!==false, protectContent:!!mine.chats.protect_content, signMessages:!!mine.chats.sign_messages, hideMemberList:!!mine.chats.hide_member_list, usernameChangedAt: mine.chats.username_changed_at || null, role: mine.role || "member", memberSettings: mine,
+      id: id, type: mine.chats.type, title: mine.chats.title, description: mine.chats.description || "", visibility: mine.chats.visibility || "private", username: mine.chats.username || null, joinApproval: !!mine.chats.join_approval, historyVisible: mine.chats.history_visible !== false, slowModeSeconds: mine.chats.slow_mode_seconds || 0, canSendMedia: mine.chats.can_send_media !== false, reactionsEnabled: mine.chats.reactions_enabled !== false, allowedReactions: mine.chats.type === "private" ? ["❤️","👍","🔥","😂","😮","👎","🎉","😁","😢","😡","🥰","😍","🤔","👏","🙌","🙏","💯","✨","💔","🥳","😎","🤩","😭","🤝","🫶"] : (mine.chats.allowed_reactions || ["❤️","👍","👎","🔥","🎉","😁","😢","😡"]), allowPolls:mine.chats.allow_polls!==false, allowLinks:mine.chats.allow_links!==false, protectContent:!!mine.chats.protect_content, signMessages:!!mine.chats.sign_messages, hideMemberList:!!mine.chats.hide_member_list, usernameChangedAt: mine.chats.username_changed_at || null, isVerified: !!mine.chats.is_verified, verifiedAt: mine.chats.verified_at || null, role: mine.role || "member", memberSettings: mine,
       createdAt: new Date(mine.chats.created_at).getTime(),
       pinned: mine.pinned, archived: mine.archived, muted: mine.muted, clearedAt: clearedAt,
       lastRead: new Date(mine.last_read_at).getTime(),
@@ -430,6 +448,7 @@ function chatItem(c) {
   const nm = el("div", "chat-name");
   nm.append(el("span", "nm", title));
   if (isSystemChat(c)) nm.append(svgEl(ICONS.verified, "vbadge"));
+  const listVerified=verifiedChannelBadge(c);if(listVerified)nm.append(listVerified);
   if (c.muted) nm.append(svgEl(ICONS.mute, "mute-ic"));
   top.append(nm);
   const date = el("div", "chat-date");
@@ -747,6 +766,7 @@ function renderHeader() {
   headName.innerHTML = "";
   headName.append(el("span", "nm", chatTitle(c)));
   if (isSystemChat(c)) headName.append(svgEl(ICONS.verified, "vbadge"));
+  const headerVerified=verifiedChannelBadge(c);if(headerVerified)headName.append(headerVerified);
   setAvatar(headAvatar, c);
   const st = chatStatus(c);
   headStatus.textContent = st.text;
@@ -2991,6 +3011,7 @@ function refreshInfo() {
   }
   $("infoName").innerHTML = ""; $("infoName").append(el("span", "", chatTitle(c)));
   if (isSystemChat(c)) $("infoName").append(svgEl(ICONS.verified, "vbadge"));
+  const profileVerified=verifiedChannelBadge(c);if(profileVerified)$("infoName").append(profileVerified);
   const st = chatStatus(c);
   $("infoStatus").textContent = st.text; $("infoStatus").className = "pc-status" + (st.online ? " online" : "");
 
@@ -3026,6 +3047,8 @@ function refreshInfo() {
       }else if(c.type==="channel"){
         addItem("Добавить в папку",()=>mrPickFolderForChat(c));
         addItem("Найти",()=>mrOpenProfileSearch(c));
+        if(c.role==="owner"&&!c.isVerified)addItem("Подать заявку на подтверждение",()=>openChannelVerificationRequest(c));
+        if(c.role==="owner"&&c.isVerified)addItem("Канал подтверждён в MessageRoom",()=>toast("Этот канал уже подтверждён в MessageRoom"));
         addItem("Выйти и пожаловаться",()=>leaveChat(c),true);
       }
       const close=el("button","link-btn","Закрыть");close.type="button";close.addEventListener("click",()=>menu.remove());menu.append(close);
