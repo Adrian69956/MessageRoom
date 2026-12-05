@@ -7,7 +7,7 @@
   const nav=document.createElement("div");nav.className="mr-service-nav";
   const content=document.createElement("div");content.className="mr-service-inbox";
   const tabs=[
-    ["broadcast","Рассылка"],["chats","Чаты"],["applications","Заявки на галочку"]
+    ["broadcast","Рассылка"],["chats","Чаты"]
   ];
   const buttons={};
   tabs.forEach(([key,label])=>{const b=document.createElement("button");b.type="button";b.className="mr-service-tab";b.textContent=label;b.addEventListener("click",()=>show(key));buttons[key]=b;nav.append(b);});
