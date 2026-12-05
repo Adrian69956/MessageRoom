@@ -157,6 +157,12 @@ function officialAccountBadge(){
  badge.addEventListener("click",event=>{event.preventDefault();event.stopPropagation();const old=badge.querySelector(".mr-official-popover");if(old){old.remove();return;}const pop=el("span","mr-official-popover","ОФИЦИАЛЬНЫЙ АККАУНТ MESSAGE ROOM");badge.append(pop);const close=e=>{if(!badge.contains(e.target)){pop.remove();document.removeEventListener("click",close,true);}};setTimeout(()=>document.addEventListener("click",close,true),0);});
  return badge;
 }
+function profileVerificationBadge(p){
+ if(!p||!p.verified_until||new Date(p.verified_until).getTime()<=Date.now())return null;
+ const badge=el("span","mr-profile-verified-badge");badge.title="Аккаунт подтверждён в MessageRoom";
+ badge.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2 14.7 4l3.2-.2.9 3 2.7 1.8-1.1 3.1 1.1 3.1-2.7 1.8-.9 3-3.2-.2L12 21.2 9.3 19l-3.2.2-.9-3-2.7-1.8 1.1-3.1-1.1-3.1 2.7-1.8.9-3 3.2.2z" fill="currentColor"/><path d="m7.8 12.1 2.7 2.7 5.8-6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ return badge;
+}
 function isSystemChat(c) { return c.type === "system" || c.type === "notice"; }
 function canWrite(c) { if (!c || isBlockedChat(c) || c.type === "notice") return false; if (isSystemChat(c)) return !!window.appStatus.is_admin; if (c.type === "channel") return ["owner","admin"].includes(c.role); return c.memberSettings ? c.memberSettings.can_send_messages !== false : true; }
 function lastMessage(c) { return c.messages[c.messages.length - 1]; }
@@ -601,6 +607,7 @@ function chatItem(c) {
   nm.append(el("span", "nm", title));
   if (isSystemChat(c)) nm.append(svgEl(ICONS.verified, "vbadge"));
   if (c.isOfficial || (c.type==="private" && profiles[otherUserId(c)]?.is_official)) nm.append(officialAccountBadge());
+  const badgeProfile=c.type==="private"?profiles[otherUserId(c)]:null;const profileBadge=profileVerificationBadge(badgeProfile);if(profileBadge)nm.append(profileBadge);
   const listVerified=verifiedChannelBadge(c);if(listVerified)nm.append(listVerified);
   if (c.muted) nm.append(svgEl(ICONS.mute, "mute-ic"));
   top.append(nm);
@@ -642,7 +649,7 @@ function personItem(p) {
   const item = el("div", "chat-item");
   item.append(makeAvatar(p, ""));
   const info = el("div", "chat-info");
-  const personName=el("div","chat-name",p.display_name);if(p.is_official)personName.append(officialAccountBadge());info.append(personName, el("div", "chat-last", "@" + p.username));
+  const personName=el("div","chat-name",p.display_name);if(p.is_official)personName.append(officialAccountBadge());const personVerified=profileVerificationBadge(p);if(personVerified)personName.append(personVerified);info.append(personName, el("div", "chat-last", "@" + p.username));
   item.append(info);
   item.addEventListener("click", () => startChatWith(p.id));
   return item;
@@ -921,6 +928,7 @@ function renderHeader() {
   headName.append(el("span", "nm", chatTitle(c)));
   if (isSystemChat(c)) headName.append(svgEl(ICONS.verified, "vbadge"));
   if (c.isOfficial || (c.type==="private" && profiles[otherUserId(c)]?.is_official)) headName.append(officialAccountBadge());
+  const headerProfile=c.type==="private"?profiles[otherUserId(c)]:null;const headerProfileBadge=profileVerificationBadge(headerProfile);if(headerProfileBadge)headName.append(headerProfileBadge);
   const headerVerified=verifiedChannelBadge(c);if(headerVerified)headName.append(headerVerified);
   setAvatar(headAvatar, c);
   const st = chatStatus(c);
