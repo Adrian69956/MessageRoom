@@ -17,9 +17,9 @@ begin
     update public.user_restrictions set expiry_notified_at=now() where id=r.id;
     notice_chat := public._get_or_create_user_notice_chat(r.user_id);
     insert into public.messages(chat_id,sender_id,text) values(notice_chat,null,
-      'Срок вашего ограничения истёк. Ограничение больше не действует.'||E'\\n'||
-      'Причина: '||r.reason||E'\\n'||
-      'Тип: '||case r.restriction_type when 'posts' then 'запрет публикаций' when 'comments' then 'запрет комментариев' when 'media' then 'запрет загрузки медиа' else 'запрет отправки сообщений во всех чатах' end||E'\\n'||
+      'Срок вашего ограничения истёк. Ограничение больше не действует.'||E'\n'||
+      'Причина: '||r.reason||E'\n'||
+      'Тип: '||case r.restriction_type when 'posts' then 'запрет публикаций' when 'comments' then 'запрет комментариев' when 'media' then 'запрет загрузки медиа' else 'запрет отправки сообщений во всех чатах' end||E'\n'||
       'Окончание: '||to_char(r.expires_at,'DD.MM.YYYY HH24:MI:SS TZ'));
     insert into public.staff_action_log(actor_id,action,target_type,target_id,details)
       values(null,'restriction_expired','user',r.user_id,jsonb_build_object('restriction_id',r.id,'type',r.restriction_type,'reason',r.reason,'expires_at',r.expires_at));
