@@ -169,7 +169,7 @@ function profileVerificationBadge(p){
  return badge;
 }
 function isSystemChat(c) { return c.type === "system" || c.type === "notice"; }
-function canWrite(c) { if (!c || isBlockedChat(c) || c.type === "notice") return false; if (isSystemChat(c)) return !!window.appStatus.is_admin; if (c.type === "channel") return ["owner","admin"].includes(c.role); return c.memberSettings ? c.memberSettings.can_send_messages !== false : true; }
+function canWrite(c) { if (!c || isBlockedChat(c) || c.type === "notice" || window.__mrChatRestricted) return false; if (isSystemChat(c)) return !!window.appStatus.is_admin; if (c.type === "channel") return ["owner","admin"].includes(c.role); return c.memberSettings ? c.memberSettings.can_send_messages !== false : true; }
 function lastMessage(c) { return c.messages[c.messages.length - 1]; }
 function fmtMs(ms) {
   const total = Math.max(0, Math.round((ms || 0) / 1000));
