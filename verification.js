@@ -1,0 +1,72 @@
+// Profile verification: free application, owner approval, fixed 90-day term.
+(() => {
+  const screen = document.querySelector("#scrAccount .screen-body");
+  if (!screen || document.getElementById("profileVerificationCard")) return;
+  const card = document.createElement("section");
+  card.className = "form mr-profile-verification-card";
+  card.id = "profileVerificationCard";
+  card.innerHTML = '<div class="form-title">Подтверждение аккаунта</div><p class="hint">Подайте бесплатную заявку. После одобрения галочка будет действовать 90 дней. Решение приходит в чат «Служебные уведомления».</p><div id="profileVerificationState" class="settings-msg">Проверяем статус…</div><textarea id="profileVerificationReason" rows="3" maxlength="1500" placeholder="Расскажите, почему ваш аккаунт стоит подтвердить (не менее 10 символов)"></textarea><div class="mr-verification-actions"><button type="button" class="save-btn secondary" id="profileVerificationCheck">Узнать срок действия</button><button type="button" class="save-btn" id="profileVerificationSubmit">Отправить заявку</button></div>';
+  const profileCard = screen.querySelector(".profile-card");
+  if (profileCard?.nextSibling) screen.insertBefore(card, profileCard.nextSibling); else screen.prepend(card);
+  const state = card.querySelector("#profileVerificationState");
+  const reason = card.querySelector("#profileVerificationReason");
+  const submit = card.querySelector("#profileVerificationSubmit");
+  const check = card.querySelector("#profileVerificationCheck");
+  let currentRequest = null;
+  const message = (text, error=false) => { state.textContent=text; state.className="settings-msg"+(error?" error":""); };
+  const popup = (title, body) => {
+    const overlay=document.createElement("div");overlay.className="mr-verification-overlay";
+    const panel=document.createElement("section");panel.className="mr-verification-panel";
+    const h=document.createElement("h3");h.textContent=title;
+    const p=document.createElement("p");p.textContent=body;
+    const ok=document.createElement("button");ok.type="button";ok.className="save-btn";ok.textContent="Отлично";
+    ok.addEventListener("click",()=>overlay.remove());panel.append(h,p,ok);overlay.append(panel);document.body.append(overlay);
+  };
+  async function refresh(){
+    if(!me?.id)return;
+    const [{data:rows,error},{data:profile, error:profileError}]=await Promise.all([
+      sb.from("profile_verification_requests").select("id,status,admin_reply,created_at,verified_until").eq("applicant_id",me.id).order("created_at",{ascending:false}).limit(1),
+      sb.from("profiles").select("verified_until").eq("id",me.id).maybeSingle()
+    ]);
+    if(error||profileError){message("Не удалось загрузить статус: "+(error?.message||profileError?.message),true);return;}
+    currentRequest=rows?.[0]||null;
+    const until=profile?.verified_until?new Date(profile.verified_until):null;
+    if(until && until>new Date()){
+      message("Галочка активна до "+until.toLocaleString("ru-RU")+".");
+      submit.disabled=true;reason.disabled=true;
+    }else if(currentRequest?.status==="pending"){
+      message("Заявка отправлена и ожидает рассмотрения.");
+      submit.disabled=true;
+    }else if(currentRequest?.status==="rejected"){
+      message("Последняя заявка отклонена."+ (currentRequest.admin_reply?" Комментарий: "+currentRequest.admin_reply:"")+" Вы можете подать новую заявку.");
+      submit.disabled=false;reason.disabled=false;
+    }else{
+      message("Заявки пока нет. Отправка бесплатная.");
+      submit.disabled=false;reason.disabled=false;
+    }
+    if(currentRequest?.status==="approved" && until && until>new Date()){
+      const key="mr-verified-congrats-"+currentRequest.id;
+      if(!sessionStorage.getItem(key)){
+        sessionStorage.setItem(key,"1");
+        popup("Поздравляем!","Ваша заявка одобрена. Галочка MessageRoom активна 90 дней.");
+      }
+    }
+  }
+  submit.addEventListener("click",async()=>{
+    const value=reason.value.trim();
+    if(value.length<10){message("Опишите причину подробнее (минимум 10 символов).",true);return;}
+    submit.disabled=true;message("Отправляем заявку…");
+    const {error}=await sb.rpc("submit_profile_verification_request",{p_reason:value});
+    if(error){message(({verification_pending:"У вас уже есть заявка на рассмотрении.",already_verified:"У вас уже есть действующая галочка.",invalid_reason:"Напишите не менее 10 символов."})[error.message]||"Не удалось отправить: "+error.message,true);submit.disabled=false;return;}
+    reason.value="";await refresh();popup("Заявка отправлена","Мы рассмотрим её. Ответ придёт в чат «Служебные уведомления».");
+  });
+  check.addEventListener("click",async()=>{
+    check.disabled=true;
+    const {data,error}=await sb.rpc("check_my_profile_verification");
+    check.disabled=false;
+    if(error){message("Не удалось проверить срок: "+error.message,true);return;}
+    message(data||"Статус проверен.");
+    if(typeof toast==="function")toast(data||"Статус проверен");
+  });
+  refresh();
+})();
