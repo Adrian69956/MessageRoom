@@ -2079,3 +2079,28 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
  .poll-page-header{min-height:56px;padding-left:10px;padding-right:10px}
  .poll-results-total{font-size:38px}
 }
+
+/* Official MessageRoom identity badge and service-notice inbox */
+.mr-official-badge{position:relative;display:inline-flex;align-items:center;justify-content:center;width:19px;height:19px;flex:0 0 auto;padding:0;border:0;background:transparent;color:#1685ed;vertical-align:middle;cursor:pointer}
+.mr-official-badge svg{width:18px;height:18px;display:block}
+.mr-official-popover{position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);z-index:900;width:max-content;max-width:min(280px,80vw);padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg,#fff);color:var(--text);box-shadow:0 10px 30px #0003;font-size:11px;font-weight:800;letter-spacing:.2px}
+.chat-name .mr-official-badge{margin-left:4px}
+.mr-profile-verification-card textarea{box-sizing:border-box;width:100%;padding:11px;border:1px solid var(--border);border-radius:11px;background:var(--bg-2);color:var(--text);font:inherit;resize:vertical}
+.mr-service-nav{display:flex;gap:7px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--border)}
+.mr-service-tab{border:1px solid var(--border);border-radius:10px;background:var(--bg-2);color:var(--text);padding:8px 11px;cursor:pointer}
+.mr-service-tab.active{background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
+.mr-service-inbox{padding:12px 0}
+.mr-service-toolbar{display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.mr-service-toggle{display:flex;align-items:center;gap:8px;font-weight:700}
+.mr-service-chat-layout,.mr-service-app-layout{display:grid;grid-template-columns:minmax(180px, .85fr) minmax(250px,1.4fr);gap:12px;min-height:300px}
+.mr-service-chat-list,.mr-service-app-list{display:grid;align-content:start;gap:7px;max-height:55vh;overflow:auto}
+.mr-service-chat-row,.mr-service-app-row{display:grid;gap:4px;text-align:left;padding:10px;border:1px solid var(--border);border-radius:11px;background:var(--bg-2);color:var(--text);cursor:pointer;min-width:0}
+.mr-service-chat-row span{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted)}
+.mr-service-chat-row small,.mr-service-app-row small,.mr-service-app-row span{color:var(--text-muted);font-size:11px}
+.mr-service-chat-detail,.mr-service-app-detail{display:grid;align-content:start;gap:10px;min-width:0}
+.mr-service-chat-detail textarea,.mr-service-app-detail textarea{box-sizing:border-box;width:100%;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--bg-2);color:var(--text);font:inherit;resize:vertical}
+.mr-service-thread{display:flex;flex-direction:column;gap:8px;max-height:42vh;overflow:auto;padding:8px;background:var(--bg-2);border-radius:12px}
+.mr-service-bubble{align-self:flex-start;max-width:95%;padding:9px 11px;border-radius:12px;background:var(--bg);overflow-wrap:anywhere}
+.mr-service-bubble small{display:block;margin-bottom:5px;color:var(--text-muted);font-size:10px}
+.mr-service-app-detail>p{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:650px){.mr-service-chat-layout,.mr-service-app-layout{grid-template-columns:1fr}.mr-service-chat-list,.mr-service-app-list{max-height:25vh}.mr-service-thread{max-height:30vh}}
