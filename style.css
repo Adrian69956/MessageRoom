@@ -1959,3 +1959,21 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
  background:var(--hover,#e9edf3);border-color:var(--accent)
 }
 .contacts-popup-backdrop{background:#0008}
+
+/* Green MessageRoom channel verification badge and request workflow. */
+.mr-verified-badge{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:22px;height:22px;padding:0;border:0;background:transparent;color:#20a464;cursor:pointer;vertical-align:middle}
+.mr-verified-badge svg{display:block;width:21px;height:21px}
+.mr-verified-popover{position:absolute;left:50%;top:calc(100% + 9px);transform:translateX(-50%);z-index:800;display:block;width:max-content;max-width:min(270px,80vw);padding:10px 13px;border:1px solid var(--border);border-radius:12px;background:var(--bg,#fff);color:var(--text);box-shadow:0 12px 34px #0003;font-size:13px;font-weight:500;line-height:1.35;text-align:center;white-space:normal}
+.chat-name .mr-verified-badge{margin-left:4px;width:18px;height:18px}
+.chat-name .mr-verified-badge svg{width:18px;height:18px}
+.mr-verification-overlay{position:fixed;inset:0;z-index:1200;display:flex;align-items:center;justify-content:center;padding:18px;background:#0008}
+.mr-verification-panel{width:min(520px,100%);max-height:min(90vh,760px);overflow:auto;padding:22px;border:1px solid var(--border);border-radius:20px;background:var(--bg,#fff);color:var(--text);box-shadow:0 24px 70px #0004}
+.mr-verification-panel h3{margin:0 0 8px;font-size:19px}
+.mr-verification-panel>p{margin:0 0 18px;color:var(--text-muted);font-size:13px;line-height:1.5}
+.mr-verification-field{display:grid;gap:6px;margin:12px 0;font-size:13px;font-weight:600}
+.mr-verification-field input,.mr-verification-field textarea{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--border);border-radius:11px;background:var(--bg-2);color:var(--text);font:inherit;font-weight:400;resize:vertical}
+.mr-verification-status{min-height:20px;margin:8px 0;color:var(--danger);font-size:12px}
+.mr-verification-actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap}
+.channel-verification-link{display:block;margin:8px 0;color:var(--accent);overflow-wrap:anywhere;font-size:13px}
+.channel-verification-card{background:var(--bg,#fff);color:var(--text)}
+@media(max-width:600px){.mr-verification-panel{padding:18px;border-radius:16px}.mr-verification-actions>*{flex:1}}
