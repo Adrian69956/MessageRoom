@@ -551,8 +551,8 @@
       const head=document.createElement("div");head.className="report-card-head";const title=document.createElement("strong");title.textContent=chat.title||"Канал";head.append(title);
       const state=document.createElement("span");state.className="report-priority";state.textContent=request.status==="pending"?"НОВАЯ":request.status==="approved"?"ОДОБРЕНА":"ОТКЛОНЕНА";head.append(state);card.append(head);
       const meta=document.createElement("div");meta.className="report-card-meta";meta.textContent="Заявитель: "+(who?(who.username?"@"+who.username:who.display_name):"пользователь")+" · "+new Date(request.created_at).toLocaleString("ru-RU");card.append(meta);
-      const org=document.createElement("div");org.className="report-card-reason";org.textContent="Организация / проект: "+request.organization_name;card.append(org);
-      const link=document.createElement("a");link.href=request.website_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Официальный сайт: "+request.website_url;link.className="channel-verification-link";card.append(link);
+      const org=document.createElement("div");org.className="report-card-reason";org.textContent=request.organization_name?"Подтверждение от организации: "+request.organization_name:"Обычная заявка на подтверждение канала";card.append(org);
+      if(request.website_url){const link=document.createElement("a");link.href=request.website_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Официальный сайт: "+request.website_url;link.className="channel-verification-link";card.append(link);}
       if(request.social_links){const socials=document.createElement("div");socials.className="report-card-details";socials.textContent="Другие страницы: "+request.social_links;card.append(socials);}
       if(request.details){const details=document.createElement("div");details.className="report-card-details";details.textContent="Пояснение: "+request.details;card.append(details);}
       if(request.admin_note){const note=document.createElement("div");note.className="report-card-details";note.textContent="Комментарий администрации: "+request.admin_note;card.append(note);}
