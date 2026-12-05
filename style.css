@@ -2104,3 +2104,6 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .mr-service-bubble small{display:block;margin-bottom:5px;color:var(--text-muted);font-size:10px}
 .mr-service-app-detail>p{white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:650px){.mr-service-chat-layout,.mr-service-app-layout{grid-template-columns:1fr}.mr-service-chat-list,.mr-service-app-list{max-height:25vh}.mr-service-thread{max-height:30vh}}
+
+.mr-profile-verified-badge{display:inline-flex;vertical-align:middle;width:18px;height:18px;margin-left:4px;color:#20a464}
+.mr-profile-verified-badge svg{display:block;width:100%;height:100%}
