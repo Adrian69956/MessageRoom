@@ -2023,11 +2023,45 @@ async function deleteChatForEveryone(c){
 }
 async function leaveChat(c){
   const label=c.type==="channel"?"канал":"группу";
-  if(!confirm("Выйти из "+label+" «"+chatTitle(c)+"»?"))return;
+  const report=await mrAskLeaveReport(c,label);
+  if(report===null)return;
+  if(report){
+    const {error:reportError}=await sb.rpc("report_chat",{p_chat_id:c.id,p_reason:report.reason,p_details:report.details||""});
+    if(reportError){toast("Не удалось отправить жалобу: "+reportError.message);return;}
+    toast("Жалоба отправлена");
+  }
   const {error}=await sb.rpc("leave_chat",{p_chat_id:c.id});
   if(error){toast("Не удалось выйти: "+error.message);return;}
   chats=chats.filter(x=>x.id!==c.id);if(currentId===c.id)closeChat();else renderAll();
   closeInfo();toast("Вы вышли из "+label);
+}
+function mrAskLeaveReport(c,label){
+ return new Promise(resolve=>{
+  const overlay=el("div","mr-report-overlay"),panel=el("section","mr-report-panel");
+  panel.append(el("h3","","Выйти из "+label+" «"+chatTitle(c)+"»?"),el("p","","Хотите также пожаловаться на "+(c.type==="channel"?"канал":"группу")+"?"));
+  const footer=el("div","mr-report-footer");
+  const cancel=el("button","link-btn","Отмена"),no=el("button","save-btn","Нет, просто выйти"),yes=el("button","save-btn","Да, пожаловаться");
+  cancel.type=no.type=yes.type="button";
+  const finish=value=>{overlay.remove();resolve(value);};
+  cancel.addEventListener("click",()=>finish(null));
+  no.addEventListener("click",()=>finish(false));
+  yes.addEventListener("click",()=>{
+   panel.innerHTML="";
+   panel.append(el("h3","","Пожаловаться на "+(c.type==="channel"?"канал":"группу")),el("p","","Выберите причину. После отправки вы выйдете из чата."));
+   const reasons=[["spam","Спам"],["scam","Мошенничество"],["violence","Насилие или угрозы"],["adult","Неприемлемый контент"],["copyright","Нарушение авторских прав"],["other","Другое"]];
+   const group=el("div","mr-report-reasons");let selected="";
+   reasons.forEach(([value,text])=>{const b=el("button","tg-item",text);b.type="button";b.addEventListener("click",()=>{selected=value;group.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));send.disabled=false;});group.append(b);});
+   const detail=el("textarea","");detail.placeholder="Комментарий (необязательно)";detail.maxLength=500;
+   const actions=el("div","mr-report-footer"),back=el("button","link-btn","Назад"),send=el("button","save-btn","Отправить жалобу и выйти");
+   back.type=send.type="button";send.disabled=true;
+   back.addEventListener("click",()=>{panel.innerHTML="";panel.append(el("h3","","Выйти из "+label+" «"+chatTitle(c)+"»?"),el("p","","Хотите также пожаловаться на "+(c.type==="channel"?"канал":"группу")+"?"));const f=el("div","mr-report-footer"),n=el("button","save-btn","Нет, просто выйти"),y=el("button","save-btn","Да, пожаловаться"),x=el("button","link-btn","Отмена");[n,y,x].forEach(b=>b.type="button");n.addEventListener("click",()=>finish(false));x.addEventListener("click",()=>finish(null));y.addEventListener("click",()=>{overlay.remove();mrAskLeaveReport(c,label).then(resolve);});f.append(x,n,y);panel.append(f);});
+   send.addEventListener("click",()=>finish({reason:selected,details:detail.value.trim()}));
+   actions.append(back,send);panel.append(group,detail,actions);
+  });
+  footer.append(cancel,no,yes);panel.append(footer);overlay.append(panel);
+  overlay.addEventListener("click",event=>{if(event.target===overlay)finish(null);});
+  document.body.append(overlay);
+ });
 }
 async function clearChat(c, removeFromList) {
   if (isSystemChat(c) || c.type === "saved") { toast("Этот чат нельзя удалить или очистить"); return; }
