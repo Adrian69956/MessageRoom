@@ -117,51 +117,144 @@
     document.querySelectorAll("[data-support-category]").forEach(b=>b.classList.remove("active"));
     loadMyTickets();
   }
+  let supportSubnav=null;
+  let profileVerificationPanel=null;
+  let profileVerificationFilter="pending";
+  let supportRoot="center";
+  function ensureSupportSubnav(){
+    if(supportSubnav)return supportSubnav;
+    supportSubnav=document.createElement("div");
+    supportSubnav.id="supportSubnav";
+    supportSubnav.className="support-category-tabs support-subnav";
+    $id("supportCategoryTabs").after(supportSubnav);
+    return supportSubnav;
+  }
+  function hideSupportQueues(){
+    const layout=document.querySelector("#supportStaffView .support-staff-layout");
+    if(layout)layout.style.display="none";
+    [$id("reportQueueOverlay"),chatReportPanel,channelVerificationPanel,profileVerificationPanel].forEach(panel=>{if(panel)panel.style.display="none";});
+  }
+  function activateSupportPanel(panel){
+    hideSupportQueues();
+    if(panel)panel.style.display="block";
+  }
   function supportStaffView(){
     $id("supportTitle").textContent="Обращения";
     $id("supportUserView").style.display="none";
     $id("supportStaffView").style.display="block";
-    const cats=(isOwner()||isModerator())?["complaint","appeal","question","bug","other"]:["question","bug","other"];
-    const feedButton=$id("supportFeedReportsBtn");
-    const queuePanel=$id("reportQueueOverlay");
-    const staffLayout=document.querySelector("#supportStaffView .support-staff-layout");
-    if(queuePanel)queuePanel.style.display="none";
-    if(chatReportPanel)chatReportPanel.style.display="none";
-    if(channelVerificationPanel)channelVerificationPanel.style.display="none";
-    if(staffLayout)staffLayout.style.removeProperty("display");
-    $id("supportCategoryTabs").innerHTML="";
-    cats.forEach((cat,i)=>{
-      const b=document.createElement("button");b.textContent=categoryLabel(cat);b.dataset.category=cat;
-      if(i===0)b.classList.add("active");
-      b.addEventListener("click",()=>{
-        supportCategory=cat;
-        $id("supportCategoryTabs").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));
-        if(queuePanel)queuePanel.style.display="none";
-        if(chatReportPanel)chatReportPanel.style.display="none";
-        if(channelVerificationPanel)channelVerificationPanel.style.display="none";
-        if(staffLayout)staffLayout.style.removeProperty("display");
-        loadStaffTickets();
-      });
-      $id("supportCategoryTabs").append(b);
+    const primary=$id("supportCategoryTabs"),sub=ensureSupportSubnav();
+    primary.innerHTML="";
+    const roots=[["center","Центр обращений"],["chats","Чаты"],["verification","Подтверждение"]];
+    roots.forEach(([key,label])=>{
+      const b=document.createElement("button");b.type="button";b.textContent=label;b.dataset.root=key;
+      b.addEventListener("click",()=>showSupportRoot(key));primary.append(b);
     });
-    if(feedButton){
-      feedButton.textContent="Лента";
-      feedButton.style.display=(window.appStatus.is_owner||window.appStatus.is_moderator)?"inline-flex":"none";
-      feedButton.classList.remove("active");
-      $id("supportCategoryTabs").append(feedButton);
-    }
-    ["channel","group"].forEach(type=>{
-      const button=document.createElement("button");button.type="button";button.dataset.chatReportType=type;button.textContent=type==="channel"?"Каналы":"Группы";
-      button.addEventListener("click",()=>openChatReports(type));
-      $id("supportCategoryTabs").append(button);
-    });    if(isOwner()){
-      const verificationButton=document.createElement("button");verificationButton.type="button";verificationButton.dataset.channelVerification="true";verificationButton.textContent="Подтверждение";
-      verificationButton.addEventListener("click",openChannelVerificationQueue);
-      $id("supportCategoryTabs").append(verificationButton);
-    }
-    supportCategory=cats[0];
-    loadStaffTickets();
+    showSupportRoot("center");
     if(isOwner())loadStaffAssignees();
+  }
+  function showSupportRoot(root){
+    supportRoot=root;
+    const primary=$id("supportCategoryTabs"),sub=ensureSupportSubnav();
+    primary.querySelectorAll("[data-root]").forEach(b=>b.classList.toggle("active",b.dataset.root===root));
+    sub.innerHTML="";
+    const layout=document.querySelector("#supportStaffView .support-staff-layout");
+    hideSupportQueues();
+    if(layout)layout.style.removeProperty("display");
+    const addSub=(label,action,active=false)=>{
+      const b=document.createElement("button");b.type="button";b.textContent=label;
+      if(active)b.classList.add("active");
+      b.addEventListener("click",()=>{
+        sub.querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));
+        action();
+      });
+      sub.append(b);return b;
+    };
+    const cats=(isOwner()||isModerator())?["complaint","appeal","question","bug","other"]:["question","bug","other"];
+    if(root==="center"){
+      cats.forEach((cat,i)=>addSub(categoryLabel(cat),()=>{
+        hideSupportQueues();if(layout)layout.style.removeProperty("display");
+        supportCategory=cat;loadStaffTickets();
+      },i===0));
+      if(isOwner()){
+        addSub("Заявки на галочку",()=>openProfileVerificationQueue(),false);
+      }
+      supportCategory=cats[0];loadStaffTickets();
+      return;
+    }
+    if(root==="chats"){
+      addSub("Группы",()=>openChatReports("group"),true);
+      const feed=$id("supportFeedReportsBtn");
+      if(feed){
+        feed.textContent="Лента";feed.style.display=(isOwner()||isModerator())?"inline-flex":"none";feed.classList.remove("active");
+        sub.append(feed);
+      }
+      addSub("Каналы",()=>openChatReports("channel"));
+      openChatReports("group");
+      return;
+    }
+    if(root==="verification" && isOwner()){
+      addSub("Аккаунты",()=>openProfileVerificationQueue(),true);
+      addSub("Каналы",()=>openChannelVerificationQueue());
+      openProfileVerificationQueue();
+      return;
+    }
+  }
+  function ensureProfileVerificationPanel(){
+    if(profileVerificationPanel)return profileVerificationPanel;
+    profileVerificationPanel=document.createElement("section");
+    profileVerificationPanel.className="report-queue-inline";
+    profileVerificationPanel.style.display="none";
+    profileVerificationPanel.innerHTML='<div class="settings-head"><h3>Заявки на подтверждение аккаунтов</h3></div><div class="report-filters"><button type="button" class="report-filter active" data-profile-verification-filter="pending">Новые</button><button type="button" class="report-filter" data-profile-verification-filter="all">Все</button></div><div class="report-queue-list" id="profileVerificationQueueList">Загрузка…</div>';
+    (channelVerificationPanel||chatReportPanel||document.querySelector("#supportStaffView .support-staff-layout"))?.after(profileVerificationPanel);
+    profileVerificationPanel.querySelectorAll("[data-profile-verification-filter]").forEach(button=>button.addEventListener("click",()=>{
+      profileVerificationFilter=button.dataset.profileVerificationFilter;
+      profileVerificationPanel.querySelectorAll("[data-profile-verification-filter]").forEach(x=>x.classList.toggle("active",x===button));
+      loadProfileVerificationRequests();
+    }));
+    return profileVerificationPanel;
+  }
+  async function loadProfileVerificationRequests(){
+    if(!isOwner())return;
+    const panel=ensureProfileVerificationPanel(),list=panel.querySelector("#profileVerificationQueueList");
+    list.textContent="Загружаем заявки…";
+    const {data,error}=await sb.rpc("owner_list_profile_verification_requests");
+    list.innerHTML="";
+    if(error){list.textContent="Не удалось загрузить заявки: "+error.message;return;}
+    const rows=(data||[]).filter(r=>profileVerificationFilter==="all"||r.status==="pending");
+    if(!rows.length){list.textContent="Заявок пока нет.";return;}
+    rows.forEach(req=>{
+      const card=document.createElement("article");card.className="report-card";
+      const head=document.createElement("div");head.className="report-card-head";
+      const title=document.createElement("strong");title.textContent="Заявка на галочку · @"+(req.username||"пользователь");head.append(title);
+      const state=document.createElement("span");state.className="report-priority";state.textContent=req.status==="pending"?"НОВАЯ":req.status==="approved"?"ОДОБРЕНА":"ОТКЛОНЕНА";head.append(state);card.append(head);
+      const meta=document.createElement("div");meta.className="report-card-meta";meta.textContent=(req.display_name||"Пользователь")+" · "+new Date(req.created_at).toLocaleString("ru-RU");card.append(meta);
+      const reason=document.createElement("div");reason.className="report-card-reason";reason.textContent=req.reason;card.append(reason);
+      if(req.admin_reply){const reply=document.createElement("div");reply.className="report-card-details";reply.textContent="Ответ: "+req.admin_reply;card.append(reply);}
+      if(req.verified_until){const until=document.createElement("div");until.className="report-card-details";until.textContent="Действует до: "+new Date(req.verified_until).toLocaleString("ru-RU");card.append(until);}
+      if(req.status==="pending"){
+        const actions=document.createElement("div");actions.className="report-card-actions";
+        const approve=document.createElement("button");approve.type="button";approve.textContent="Одобрить на 90 дней";
+        const reject=document.createElement("button");reject.type="button";reject.textContent="Отклонить";
+        const reply=document.createElement("input");reply.type="text";reply.maxLength=1500;reply.placeholder="Комментарий заявителю (необязательно)";reply.className="profile-verification-admin-reply";
+        async function review(status){
+          if(status==="approved"&&!confirm("Одобрить заявку и выдать галочку на 90 дней?"))return;
+          approve.disabled=reject.disabled=true;
+          const {error}=await sb.rpc("owner_review_profile_verification_request",{p_request_id:req.request_id,p_status:status,p_reply:reply.value.trim()});
+          if(error){approve.disabled=reject.disabled=false;toast("Не удалось обработать заявку: "+error.message);return;}
+          toast(status==="approved"?"Заявка одобрена на 90 дней":"Заявка отклонена; ответ отправлен в обращение");
+          loadProfileVerificationRequests();
+        }
+        approve.addEventListener("click",()=>review("approved"));reject.addEventListener("click",()=>review("rejected"));
+        actions.append(reply,approve,reject);card.append(actions);
+      }
+      list.append(card);
+    });
+  }
+  function openProfileVerificationQueue(){
+    if(!isOwner())return;
+    const panel=ensureProfileVerificationPanel();
+    activateSupportPanel(panel);
+    loadProfileVerificationRequests();
   }
   function openSupportUser(){
     if(!me)return;
