@@ -273,79 +273,207 @@ function pollStatsFor(poll,votes){
  const total=poll.multiple?new Set(votes.map(v=>v.user_id)).size:votes.length;
  return {counts,total};
 }
+function pollStatsFor(poll,votes){
+ const serverTotal=votes.length&&votes[0].total_voters!=null?Number(votes[0].total_voters):null;
+ const counts=poll.options.map((_,i)=>{
+  const row=votes.find(v=>Number(v.option_index)===i&&v.option_votes!=null);
+  return row?Number(row.option_votes):votes.filter(v=>Number(v.option_index)===i).length;
+ });
+ const total=serverTotal!=null?serverTotal:(poll.multiple?new Set(votes.map(v=>v.user_id||"mine:"+v.option_index)).size:votes.length);
+ return {counts,total};
+}
+async function fetchPollVotes(messageId){
+ const q=await sb.rpc("get_poll_vote_results",{p_message_id:messageId});
+ if(q.error){console.error(q.error);toast("Не удалось загрузить голоса: "+q.error.message);return null;}
+ pollVoteCache.set(messageId,q.data||[]);return q.data||[];
+}
+function pollMineVotes(votes){
+ return (votes||[]).filter(v=>v.is_mine===true||v.user_id===me.id);
+}
+function pollTotalLabel(total){
+ if(!total)return "Никто не проголосовал";
+ return "Проголосовало "+total;
+}
+function pollTimeLabel(value){
+ if(!value)return "";
+ const d=new Date(value);if(Number.isNaN(d.getTime()))return "";
+ return d.toLocaleString("ru-RU",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"});
+}
+function ensurePollScreenRoot(){
+ let root=$("pollScreenRoot");
+ if(!root){
+  root=el("div","poll-screen-root");root.id="pollScreenRoot";
+  $("chatPane").append(root);
+ }
+ return root;
+}
+function closePollScreen(){
+ const root=$("pollScreenRoot");if(root)root.remove();
+ pollLongPressSuppressed=false;
+}
+function pollPageHeader(title,onBack){
+ const header=el("header","poll-page-header");
+ const back=el("button","poll-page-back","←");back.type="button";back.setAttribute("aria-label","Назад");back.addEventListener("click",onBack);
+ const label=el("strong","poll-page-title",title);
+ header.append(back,label,el("span","poll-page-header-spacer",""));
+ return header;
+}
+let pollLongPressTimer=null;
+let pollLongPressSuppressed=false;
+function attachPollLongPress(wrap,message,poll,chat){
+ const start=e=>{
+  if(e.pointerType==="mouse"&&e.button!==0)return;
+  clearTimeout(pollLongPressTimer);
+  pollLongPressTimer=setTimeout(()=>{
+   pollLongPressSuppressed=true;
+   showPollActionSheet(message,poll,chat);
+  },560);
+ };
+ const stop=()=>clearTimeout(pollLongPressTimer);
+ wrap.addEventListener("pointerdown",start);
+ wrap.addEventListener("pointerup",stop);
+ wrap.addEventListener("pointerleave",stop);
+ wrap.addEventListener("pointercancel",stop);
+ wrap.addEventListener("contextmenu",e=>{
+  e.preventDefault();stop();pollLongPressSuppressed=true;showPollActionSheet(message,poll,chat);
+ });
+ wrap.addEventListener("click",e=>{
+  if(pollLongPressSuppressed){
+   pollLongPressSuppressed=false;e.preventDefault();e.stopPropagation();
+  }
+ },true);
+}
+function showPollActionSheet(message,poll,chat){
+ const root=ensurePollScreenRoot();root.replaceChildren();root.dataset.page="actions";
+ const backdrop=el("div","poll-action-backdrop");
+ backdrop.addEventListener("click",e=>{if(e.target===backdrop)closePollScreen();});
+ const sheet=el("section","poll-action-sheet");
+ sheet.append(el("div","poll-action-grabber"));
+ sheet.append(el("strong","poll-action-question",poll.question));
+ const results=el("button","poll-action-button","Результаты опроса");results.type="button";
+ results.addEventListener("click",()=>openPollStats(message,poll));sheet.append(results);
+ const cached=pollVoteCache.get(message.id)||[];
+ const mine=pollMineVotes(cached);
+ if(poll.allowRevote!==false&&mine.length){
+  const revote=el("button","poll-action-button poll-action-revote","↻ Переголосовать");revote.type="button";
+  revote.addEventListener("click",()=>resetPollVote(message,poll,chat));sheet.append(revote);
+ }
+ const cancel=el("button","poll-action-cancel","Отмена");cancel.type="button";cancel.addEventListener("click",closePollScreen);sheet.append(cancel);
+ backdrop.append(sheet);root.append(backdrop);
+}
+async function resetPollVote(message,poll,chat){
+ if(poll.allowRevote===false){toast("Переголосование отключено автором");return;}
+ const q=await sb.from("poll_votes").delete().eq("message_id",message.id).eq("user_id",me.id);
+ if(q.error){toast("Не удалось сбросить голос: "+q.error.message);return;}
+ pollVoteCache.delete(message.id);
+ const votes=await fetchPollVotes(message.id);
+ closePollScreen();
+ if(votes&&currentId===chat.id)renderMessages();
+ toast("Голос сброшен — выберите новый вариант");
+}
 function renderPollMessage(target,message,chat){
  const poll=parsePollMessage(message.text);if(!poll){target.textContent="Опрос недоступен";return;}
+ if(!Array.isArray(poll.options)||poll.options.length>11){target.textContent="Опрос содержит слишком много вариантов";return;}
  const wrap=el("section","chat-poll");
- const heading=el("div","chat-poll-heading");
- const icon=el("span","chat-poll-icon","▤");
- const headingText=el("div","chat-poll-heading-copy");
- headingText.append(el("span","chat-poll-kicker","ГОЛОСОВАНИЕ"),el("strong","chat-poll-question",poll.question));
- heading.append(icon,headingText);wrap.append(heading);
+ const title=el("strong","chat-poll-question",poll.question);wrap.append(title);
  const cached=pollVoteCache.get(message.id)||[];
- const myVotes=cached.filter(v=>v.user_id===me.id).map(v=>v.option_index);
+ const myVotes=pollMineVotes(cached).map(v=>Number(v.option_index));
  const {counts,total}=pollStatsFor(poll,cached);
- const meta=el("div","chat-poll-meta");
- meta.append(el("span","chat-poll-chip",poll.multiple?"Можно выбрать несколько":"Один вариант"));
- meta.append(el("span","chat-poll-chip",poll.anonymous?"Анонимный опрос":"Публичный опрос"));
- wrap.append(meta);
+ const hint=el("div","chat-poll-hint",poll.multiple?"Можно выбрать несколько вариантов":(myVotes.length?"Вы уже проголосовали":"Выберите вариант"));
+ wrap.append(hint);
  poll.options.forEach((option,i)=>{
   const count=counts[i]||0,percent=total?Math.round(count/total*100):0,chosen=myVotes.includes(i);
-  const line=el("button","poll-vote-option"+(chosen?" selected":""),"");line.type="button";line.disabled=poll.closed===true;
-  const top=el("span","poll-option-top");
-  const label=el("span","poll-option-label",option);
-  const result=el("span","poll-option-result");
-  if(chosen)result.append(el("span","poll-selected-mark","✓"));
-  result.append(el("b","poll-option-count",count+" · "+percent+"%"));
-  top.append(label,result);line.append(top);
-  const bar=el("span","poll-result-track");const fill=el("i","poll-result-fill");fill.style.width=percent+"%";bar.append(fill);line.append(bar);
+  const line=el("button","poll-choice-row"+(chosen?" selected":""),"");line.type="button";line.disabled=poll.closed===true;
+  const top=el("span","poll-choice-top");
+  const radio=el("span","poll-choice-radio",chosen?"✓":"");
+  const label=el("span","poll-choice-label",option);
+  const countLabel=el("b","poll-choice-count",total?String(count):"");
+  top.append(radio,label,countLabel);line.append(top);
+  if(total){
+   const bar=el("span","poll-choice-track");const fill=el("i","poll-choice-fill");fill.style.width=Math.max(0,Math.min(100,percent))+"%";bar.append(fill);line.append(bar);
+  }
   line.addEventListener("click",()=>voteInPoll(message,poll,i,chat));wrap.append(line);
  });
- const foot=el("button","poll-foot poll-stats-open","");
- foot.type="button";
- foot.append(el("span","poll-total-votes",total+" "+(total===1?"голос":total>=2&&total<=4?"голоса":"голосов")),el("span","poll-view-results","Результаты →"));
+ const foot=el("button","poll-voters-open",pollTotalLabel(total)+"  ·  Подробнее");foot.type="button";
  foot.addEventListener("click",()=>openPollStats(message,poll));wrap.append(foot);
  target.append(wrap);
+ attachPollLongPress(wrap,message,poll,chat);
  if(!pollVoteCache.has(message.id)){
   fetchPollVotes(message.id).then(votes=>{if(votes&&currentId===chat.id){renderMessages();}});
  }
 }
 async function voteInPoll(message,poll,index,chat){
  if(!Number.isInteger(index)||index<0||index>=poll.options.length)return;
+ if(poll.closed===true){toast("Опрос завершён");return;}
  const existing=pollVoteCache.get(message.id)||await fetchPollVotes(message.id)||[];
- const mine=existing.filter(v=>v.user_id===me.id);
- const already=mine.some(v=>v.option_index===index);
+ const mine=pollMineVotes(existing);
+ const already=mine.some(v=>Number(v.option_index)===index);
  let error=null;
  if(poll.multiple){
-  if(already){const q=await sb.from("poll_votes").delete().eq("message_id",message.id).eq("user_id",me.id).eq("option_index",index);error=q.error;}
-  else{const q=await sb.from("poll_votes").insert({message_id:message.id,user_id:me.id,option_index:index});error=q.error;}
+  if(already){
+   if(poll.allowRevote===false){toast("Переголосование отключено автором");return;}
+   const q=await sb.from("poll_votes").delete().eq("message_id",message.id).eq("user_id",me.id).eq("option_index",index);error=q.error;
+  }else{
+   const q=await sb.from("poll_votes").insert({message_id:message.id,user_id:me.id,option_index:index});error=q.error;
+  }
  }else{
+  if(mine.length&&poll.allowRevote===false){
+   if(already)return;
+   toast("Переголосование отключено автором");return;
+  }
   const del=await sb.from("poll_votes").delete().eq("message_id",message.id).eq("user_id",me.id);error=del.error;
   if(!error&&!already){const q=await sb.from("poll_votes").insert({message_id:message.id,user_id:me.id,option_index:index});error=q.error;}
  }
  if(error){toast("Не удалось сохранить голос: "+error.message);return;}
- const votes=await fetchPollVotes(message.id);if(votes){renderMessages();if(!$("pollStatsModal").hidden)openPollStats(message,poll);}
+ const votes=await fetchPollVotes(message.id);
+ if(votes&&currentId===chat.id)renderMessages();
 }
 async function openPollStats(message,poll){
- const modal=$("pollStatsModal"),content=$("pollStatsContent");modal.hidden=false;
- $("pollStatsTitle").textContent=poll.question;$("pollStatsSubtitle").textContent="Загрузка результатов…";content.innerHTML="";
- const votes=await fetchPollVotes(message.id);if(!votes)return;
- const {counts,total}=pollStatsFor(poll,votes);$("pollStatsSubtitle").textContent=total+" голосов";
- poll.options.forEach((option,index)=>{
-  const count=counts[index]||0,percent=total?Math.round(count/total*100):0;
-  const section=el("section","poll-stat-option");
-  const head=el("div","poll-stat-head");head.append(el("b","",option),el("span","",count+" · "+percent+"%"));section.append(head);
-  const track=el("div","poll-stat-track"),fill=el("i");fill.style.width=percent+"%";track.append(fill);section.append(track);
-  const people=el("div","poll-stat-voters");
-  if(poll.anonymous){people.textContent="Анонимное голосование";}else{
-   const voters=votes.filter(v=>v.option_index===index);
-   if(!voters.length)people.textContent="Пока никто не выбрал этот вариант";
-   else voters.forEach(v=>{const person=el("div","poll-voter");const profile=profiles[v.user_id];const avatar=el("span","poll-voter-avatar",profile?.avatar_url?"":(nameOf(v.user_id)||"?").slice(0,1).toUpperCase());if(profile?.avatar_url){const img=document.createElement("img");img.src=profile.avatar_url;img.alt="";avatar.replaceChildren(img);}person.append(avatar,el("span","",nameOf(v.user_id)||"Пользователь"));people.append(person);});
+ const root=ensurePollScreenRoot();root.replaceChildren();root.dataset.page="results";root.dataset.messageId=message.id;
+ const page=el("section","poll-page poll-results-page");
+ page.append(pollPageHeader("Результаты опроса",closePollScreen));
+ const body=el("main","poll-results-body");
+ body.append(el("h2","poll-results-question",poll.question));
+ const summary=el("div","poll-results-summary");
+ summary.append(el("strong","poll-results-total","…"),el("span","poll-results-caption","Загрузка результатов"));
+ body.append(summary);
+ const content=el("div","poll-results-options");body.append(content);page.append(body);root.append(page);
+ const votes=await fetchPollVotes(message.id);
+ if(!votes)return;
+ if(!root.isConnected||root.dataset.messageId!==message.id)return;
+ const {counts,total}=pollStatsFor(poll,votes);
+ summary.replaceChildren(el("strong","poll-results-total",String(total)),el("span","poll-results-caption",total===1?"человек проголосовал": "человек проголосовало"));
+ content.replaceChildren();
+ const order=poll.options.map((option,index)=>({option,index,count:counts[index]||0})).sort((a,b)=>b.count-a.count||a.index-b.index);
+ const votersVisible=votes.some(v=>v.user_id!==null&&v.user_id!==undefined) || message.sender_id===me.id;
+ order.forEach(item=>{
+  const percent=total?Math.round(item.count/total*100):0;
+  const section=el("section","poll-result-option");
+  const head=el("div","poll-result-option-head");
+  const label=el("strong","poll-result-option-label",item.option);
+  const stats=el("span","poll-result-option-stats",item.count+" · "+percent+"%");
+  head.append(label,stats);
+  if(item.count>0&&item.count===order[0].count)head.append(el("span","poll-result-trophy","🏆"));
+  section.append(head);
+  const track=el("div","poll-result-track");const fill=el("i");fill.style.width=Math.max(0,Math.min(100,percent))+"%";track.append(fill);section.append(track);
+  const people=el("div","poll-result-voters");
+  if(!votersVisible){
+   people.append(el("div","poll-result-hidden","Список участников скрыт. Его видит автор опроса."));
+  }else{
+   const voters=votes.filter(v=>Number(v.option_index)===item.index&&v.user_id).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+   if(!voters.length)people.append(el("div","poll-result-empty","Пока никто не выбрал этот вариант"));
+   else voters.forEach(v=>{
+    const person=el("div","poll-result-voter");
+    const profile=profiles[v.user_id];
+    const avatar=el("span","poll-voter-avatar",profile?.avatar_url?"":(nameOf(v.user_id)||"?").slice(0,1).toUpperCase());
+    if(profile?.avatar_url){const img=document.createElement("img");img.src=profile.avatar_url;img.alt="";avatar.replaceChildren(img);}
+    person.append(avatar,el("span","poll-result-voter-name",nameOf(v.user_id)||"Пользователь"),el("time","poll-result-voter-time",pollTimeLabel(v.created_at)));
+    people.append(person);
+   });
   }
   section.append(people);content.append(section);
  });
 }
-$("pollStatsClose").addEventListener("click",()=>$("pollStatsModal").hidden=true);
-$("pollStatsModal").addEventListener("click",e=>{if(e.target===$("pollStatsModal"))$("pollStatsModal").hidden=true;});
 
 function appendAnimatedMessageText(target, value) {
   target.innerHTML = markdownToEditorHtml(String(value || ""));
@@ -1585,24 +1713,70 @@ if(attachBtn&&attachMenu){
  attachMenu.addEventListener("click",e=>{const b=e.target.closest("[data-attach-action]");if(!b)return;const action=b.dataset.attachAction;closeAttachMenu();if(action==="gallery")$("chatMediaFile").click();if(action==="files")$("chatDocumentFile").click();if(action==="poll")openPollComposer();if(action==="video-note")openVideoNoteRecorder();});
  document.addEventListener("click",e=>{if(!e.target.closest(".attach-menu-wrap"))closeAttachMenu();});
 }
+function addPollOptionField(editor,value=""){
+ const count=editor.querySelectorAll(".poll-option-input").length;
+ if(count>=11){toast("Максимум 11 вариантов");return;}
+ const row=el("div","poll-option-row");
+ const input=el("input","poll-option-input");input.maxLength=90;input.placeholder="Вариант "+(count+1);input.value=value;
+ const remove=el("button","poll-option-remove","×");remove.type="button";remove.setAttribute("aria-label","Удалить вариант");
+ remove.addEventListener("click",()=>{if(editor.querySelectorAll(".poll-option-input").length<=2)return;row.remove();refreshPollOptionRows(editor);});
+ row.append(input,remove);editor.append(row);refreshPollOptionRows(editor);input.focus();
+}
+function refreshPollOptionRows(editor){
+ const rows=[...editor.querySelectorAll(".poll-option-row")];
+ rows.forEach((row,index)=>{
+  const input=row.querySelector(".poll-option-input");if(input)input.placeholder="Вариант "+(index+1);
+  const remove=row.querySelector(".poll-option-remove");if(remove)remove.hidden=rows.length<=2;
+ });
+}
+function makePollToggle(title,description,checked){
+ const label=el("label","poll-toggle-row");
+ const copy=el("span","poll-toggle-copy");copy.append(el("strong","",title),el("small","",description));
+ const input=el("input","poll-toggle-input");input.type="checkbox";input.checked=checked;
+ const track=el("span","poll-toggle-track");track.append(el("i",""));
+ label.append(copy,input,track);return {label,input};
+}
 function openPollComposer(){
  const c=currentChat();if(!c||!canWrite(c)){toast("В этом чате нельзя отправлять сообщения");return;}
- $("pollQuestion").value="";$("pollOptionsEditor").innerHTML='<input class="poll-option-input" maxlength="90" placeholder="Вариант 1"><input class="poll-option-input" maxlength="90" placeholder="Вариант 2">';
- $("pollMultiple").checked=false;$("pollAnonymous").checked=false;$("pollModal").hidden=false;$("pollQuestion").focus();
+ const root=ensurePollScreenRoot();root.replaceChildren();root.dataset.page="create";
+ const page=el("section","poll-page poll-create-page");
+ page.append(pollPageHeader("Новый опрос",closePollScreen));
+ const body=el("main","poll-create-body");
+ body.append(el("div","poll-page-section-title","Вопрос"));
+ const question=el("input","poll-question-input");question.maxLength=180;question.placeholder="Введите опрос";body.append(question);
+ body.append(el("div","poll-page-section-title poll-options-title","Варианты ответов"));
+ const editor=el("div","poll-options-editor");editor.id="pollOptionsEditor";
+ addPollOptionField(editor);addPollOptionField(editor);body.append(editor);
+ const add=el("button","poll-page-add-option","＋  Добавить вариант");add.type="button";
+ add.addEventListener("click",()=>addPollOptionField(editor));body.append(add);
+ body.append(el("div","poll-page-section-title poll-settings-title","Настройки опроса"));
+ const showVoters=makePollToggle("Показывать участников","Участники увидят, кто за какой вариант проголосовал. Автор видит список всегда.",true);
+ const multiple=makePollToggle("Несколько вариантов ответа","Разрешить выбрать больше одного варианта.",false);
+ const revote=makePollToggle("Можно переголосовать","После выбора можно изменить или сбросить свой голос.",true);
+ body.append(showVoters.label,multiple.label,revote.label);
+ const footer=el("footer","poll-create-footer");
+ const create=el("button","poll-create-submit","Создать опрос");create.type="button";
+ create.addEventListener("click",async()=>{
+  const text=question.value.trim();
+  const options=[...editor.querySelectorAll(".poll-option-input")].map(x=>x.value.trim()).filter(Boolean);
+  if(!text){toast("Введите вопрос опроса");question.focus();return;}
+  if(options.length<2){toast("Добавьте минимум два варианта");return;}
+  if(options.length>11){toast("Максимум 11 вариантов");return;}
+  const show=showVoters.input.checked;
+  const payload={v:1,question:text,options,multiple:multiple.input.checked,anonymous:!show,showVoters:show,allowRevote:revote.input.checked};
+  const row={chat_id:c.id,text:"poll|"+JSON.stringify(payload)};if(replyTo)row.reply_to=replyTo.id;
+  create.disabled=true;create.textContent="Создаём…";
+  try{
+   const {data,error}=await sb.from("messages").insert(row).select().single();
+   if(error)throw error;
+   addMessage(data,true);closePollScreen();
+  }catch(error){toast("Не удалось создать опрос: "+(error.message||"ошибка"));}
+  finally{create.disabled=false;create.textContent="Создать опрос";}
+ });
+ footer.append(create);body.append(footer);page.append(body);root.append(page);
+ question.focus();
 }
-function closePollComposer(){$("pollModal").hidden=true;}
-$("pollClose").addEventListener("click",closePollComposer);
-$("pollModal").addEventListener("click",e=>{if(e.target===$("pollModal"))closePollComposer();});
-$("pollAddOption").addEventListener("click",()=>{const inputs=$("pollOptionsEditor").querySelectorAll("input");if(inputs.length>=10){toast("Максимум 10 вариантов");return;}const input=el("input","poll-option-input");input.maxLength=90;input.placeholder="Вариант "+(inputs.length+1);$("pollOptionsEditor").append(input);input.focus();});
-$("pollCreate").addEventListener("click",async()=>{
- const c=currentChat(),question=$("pollQuestion").value.trim(),options=[...$("pollOptionsEditor").querySelectorAll("input")].map(x=>x.value.trim()).filter(Boolean);
- if(!c||!canWrite(c))return;if(!question){toast("Напиши вопрос");$("pollQuestion").focus();return;}if(options.length<2){toast("Добавь минимум два варианта");return;}
- const payload={v:1,question,options,multiple:$("pollMultiple").checked,anonymous:$("pollAnonymous").checked};
- const row={chat_id:c.id,text:"poll|"+JSON.stringify(payload)};if(replyTo)row.reply_to=replyTo.id;
- $("pollCreate").disabled=true;
- try{const {data,error}=await sb.from("messages").insert(row).select().single();if(error){toast("Не удалось создать опрос: "+error.message);return;}addMessage(data,true);closePollComposer();}
- finally{$("pollCreate").disabled=false;}
-});
+
 async function uploadChatDocument(file){
  const c=currentChat();if(!c||!canWrite(c))return;
  if(file.size>25*1024*1024){toast("Файл слишком большой. Максимум 25 МБ");return;}
