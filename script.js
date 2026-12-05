@@ -128,7 +128,8 @@ function svgEl(html, className) { const s = el("span", className); s.innerHTML =
 function initial(s) { return Array.from((s || "?").trim() || "?")[0].toUpperCase(); }
 function colorIndex(id) { let h = 0; for (const ch of String(id || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % AV_COLORS; }
 function currentChat() { return chats.find((c) => c.id === currentId); }
-function nameOf(id) { const p = profiles[id]; return p ? p.display_name : "Пользователь удалён"; }
+function profileIsDeleted(id) { const p = profiles[id]; return !p || !!p.deleted_at; }
+function nameOf(id) { const p = profiles[id]; return p && !p.deleted_at ? p.display_name : "Пользователь удалён"; }
 function otherUserId(c) { return c.members.find((id) => id !== me.id); }
 function chatTitle(c) { return c.type === "saved" ? "Избранное" : c.type === "private" ? nameOf(otherUserId(c)) : (c.title || "Чат"); }
 function isBlockedChat(c) { return c.type === "private" && blocked.has(otherUserId(c)); }
@@ -179,16 +180,25 @@ function unreadCount(c) { return c.unread || 0; }
 function sortChats() { chats.sort((a, b) => lastTime(b) - lastTime(a)); }
 function isTyping(c) { const t = typingState[c.id]; return t && t.until > Date.now() ? t : null; }
 
+function deletedUserAvatar(a) {
+  a.classList.add("av-deleted");
+  a.innerHTML = '<svg class="deleted-ghost" viewBox="0 0 40 40" role="img" aria-label="Пользователь удалён"><path d="M20 4C11.7 4 6 10.7 6 19v14c0 2 3 3 3.5 1.8L14 31l6 4 6-4 4.5 3.8C32 36 34 35 34 33V19C34 10.7 28.3 4 20 4Z" fill="currentColor" opacity=".92"/><circle cx="15" cy="18" r="2" fill="#fff"/><circle cx="25" cy="18" r="2" fill="#fff"/></svg>';
+  return a;
+}
 function makeAvatar(c_or_p, size) {
   const a = el("div", "avatar" + (size ? " " + size : ""));
   let name, id, url;
   if (c_or_p.kind === "archive") { a.classList.add("av-archive"); a.innerHTML = ICONS.archive; return a; }
-  if (c_or_p.members) {     // чат
+  if (c_or_p.members) {
     if (c_or_p.type === "saved") { a.classList.add("av-saved"); a.textContent = "★"; return a; }
     if (isSystemChat(c_or_p)) { a.classList.add("av-system"); a.innerHTML = ICONS.logo; return a; }
     const p = c_or_p.type === "private" ? profiles[otherUserId(c_or_p)] : null;
-    name = chatTitle(c_or_p); id = p ? p.id : c_or_p.id; url = c_or_p.type === "private" ? (p && p.avatar_url) : (c_or_p.photo_path || null); if (c_or_p.type === "private" && !p) { a.classList.add("av-deleted"); a.innerHTML = '<svg class="deleted-ghost" viewBox="0 0 40 40" role="img" aria-label="Пользователь удалён"><path d="M20 4C11.7 4 6 10.7 6 19v14c0 2 2 3 3.5 1.8L14 31l6 4 6-4 4.5 3.8C32 36 34 35 34 33V19C34 10.7 28.3 4 20 4Z" fill="currentColor" opacity=".92"/><circle cx="15" cy="18" r="2" fill="#fff"/><circle cx="25" cy="18" r="2" fill="#fff"/></svg>'; return a; }
-  } else { name = c_or_p.display_name; id = c_or_p.id; url = c_or_p.avatar_url; }
+    if (c_or_p.type === "private" && (!p || p.deleted_at)) return deletedUserAvatar(a);
+    name = chatTitle(c_or_p); id = p ? p.id : c_or_p.id; url = c_or_p.type === "private" ? (p && p.avatar_url) : (c_or_p.photo_path || null);
+  } else {
+    if (c_or_p.deleted_at) return deletedUserAvatar(a);
+    name = c_or_p.display_name; id = c_or_p.id; url = c_or_p.avatar_url;
+  }
   a.classList.add("av" + colorIndex(id));
   if (url) { const img = el("img"); img.src = url; img.alt = ""; img.onerror = () => img.remove(); a.append(img); }
   a.append(el("span", "av-letter", initial(name)));
@@ -232,7 +242,7 @@ function chatStatus(c) {
   if (c.type !== "private") return { text: c.members.length + (c.type === "channel" ? " подписчиков" : " участников"), online: false };
   if (isTyping(c)) return { text: "печатает...", online: true };
   const uid = otherUserId(c);
-  return profiles[uid] ? { text: lastSeenText(uid), online: isOnline(uid) } : { text: "был(а) давно", online: false };
+  return profileIsDeleted(uid) ? { text: "Пользователь удалён", online: false } : { text: lastSeenText(uid), online: isOnline(uid) };
 }
 function appendText(target, text) {   // текст со ссылками
   const parts = text.split(/(https?:\/\/[^\s<]+)/g);
@@ -549,7 +559,7 @@ async function loadAll() {
 }
 async function loadProfiles(ids) {
   if (!ids.length) return;
-  const { data } = await sb.from("profiles").select("id, display_name, username, bio, allow_dm, avatar_url, last_seen_privacy, phone_privacy, status, show_extra").in("id", ids);
+  const { data } = await sb.from("profiles").select("id, display_name, username, bio, allow_dm, avatar_url, last_seen_privacy, phone_privacy, status, show_extra, deleted_at").in("id", ids);
   (data || []).forEach((p) => { profiles[p.id] = p; });
 }
 async function loadBlocked() {
@@ -718,7 +728,7 @@ function updateTitle() {
 async function searchPeople() {
   const q = search.value.trim().replace(/^@/, "").replace(/[,()%*_\\]/g, "");
   if (q.length < 2) { searchResults = []; renderChatList(); return; }
-  const { data } = await sb.from("profiles").select("id, display_name, username, bio, allow_dm, avatar_url, last_seen_privacy")
+  const { data } = await sb.from("profiles").select("id, display_name, username, bio, allow_dm, avatar_url, last_seen_privacy, deleted_at").is("deleted_at", null)
     .or("username.ilike.*" + q + "*,display_name.ilike.*" + q + "*").neq("id", me.id).limit(15);
   searchResults = data || [];
   searchResults.forEach((p) => { profiles[p.id] = p; });
@@ -741,7 +751,7 @@ async function mrRestoreContactsForSession(){
   if(linksError||!links?.length)return;
   const ids=links.map(row=>row.contact_id).filter(Boolean);
   if(!ids.length)return;
-  const {data:rows,error:profilesError}=await sb.from("profiles").select("id,display_name,username,avatar_url").in("id",ids);
+  const {data:rows,error:profilesError}=await sb.from("profiles").select("id,display_name,username,avatar_url,deleted_at").in("id",ids);
   if(profilesError||!rows)return;
   rows.forEach(profile=>{profiles[profile.id]=profile;});
   const merged=[...contactRows];
@@ -971,7 +981,7 @@ function renderMessages(opts) {
     const first = !prev || prev.sender_id !== m.sender_id || !sameDay(new Date(prev.created_at), d) || d - new Date(prev.created_at) > 300000;
     const div = el("div", "message " + (mine ? "mine" : "their") + (tail ? " tail" : "") + (first ? " first" : ""));
     div.dataset.id = m.id;
-    if (group && !mine && first) { const sender=el("div","sender av"+colorIndex(m.sender_id),nameOf(m.sender_id)); if(!profiles[m.sender_id]){sender.classList.add("av-deleted");sender.textContent="👻";sender.title="Пользователь удалён";} div.append(sender); }
+    if (group && !mine && first) { const sender=el("div","sender av"+colorIndex(m.sender_id),nameOf(m.sender_id)); if(profileIsDeleted(m.sender_id)){sender.classList.add("av-deleted");sender.textContent="👻";sender.title="Пользователь удалён";} div.append(sender); }
     if (m.reply_to) {
       const orig = c.messages.find((x) => x.id === m.reply_to);
       const q = el("div", "quote");
@@ -3198,11 +3208,15 @@ function refreshInfo() {
   $("infoStatus").textContent = st.text; $("infoStatus").className = "pc-status" + (st.online ? " online" : "");
 
   const rows = $("infoRows"); rows.innerHTML = "";
-  if (p) {
+  if (p && p.deleted_at) {
+    rows.append(infoRow(ICONS.info, "Этот аккаунт удалён из MessageRoom. Его старые сообщения и упоминания больше не связаны с активным профилем.", "Пользователь удалён"));
+  } else if (p) {
     if (p.status) rows.append(infoRow(ICONS.info, p.status, "Статус"));
     rows.append(infoRow(ICONS.at, "@" + p.username, "Имя пользователя", () => copyText("@" + p.username, "Имя пользователя скопировано")));
     if (p.bio) rows.append(infoRow(ICONS.info, p.bio, "О себе"));
     fillInfoExtra(p, rows);
+  } else if (c.type === "private") {
+    rows.append(infoRow(ICONS.info, "Этот аккаунт удалён или больше недоступен.", "Пользователь удалён"));
   } else if (["group","channel"].includes(c.type)) {
     if (c.description) rows.append(infoRow(ICONS.info,c.description,"Описание"));
   } else if (isSystemChat(c)) {
