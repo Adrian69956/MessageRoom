@@ -1514,9 +1514,9 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .contacts-permission-prompt[hidden]{display:none}
 .contacts-permission-icon{font-size:32px;margin-bottom:8px}
 .contacts-permission-prompt p{color:var(--text-muted);font-size:13px}
-.contacts-popup-backdrop{position:fixed;inset:0;z-index:10080;background:#0008;display:grid;place-items:center;padding:18px}
+.contacts-popup-backdrop{position:fixed;inset:0;z-index:10080;background:transparent;display:grid;place-items:center;padding:18px}
 .contacts-popup-backdrop[hidden]{display:none}
-.contacts-popup{width:min(420px,100%);max-height:85vh;overflow:auto;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:18px;padding:16px;box-shadow:0 18px 60px #0005}
+.contacts-popup{width:min(340px,calc(100% - 24px));max-height:78vh;overflow:auto;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:16px;padding:12px;box-shadow:0 12px 36px #0003}
 .contacts-popup-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;font-size:17px}
 .contacts-popup-option{display:block;width:100%;padding:14px;margin:7px 0;text-align:left;border:1px solid var(--border);border-radius:12px;background:var(--bg-2);color:var(--text);font:inherit}
 .contacts-popup input{box-sizing:border-box;width:100%;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--bg-2);color:var(--text);margin:7px 0}
@@ -1853,3 +1853,7 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 #scrContacts{position:relative;overflow:hidden}
 #scrContacts .contacts-popup-backdrop{position:absolute;inset:0;z-index:20;display:grid;place-items:center;padding:18px;background:#0008}
 #scrContacts .contacts-popup-backdrop[hidden]{display:none!important}
+
+/* Larger, isolated message-search target; clicking it must not open chat info. */
+.chat-header #messageSearchOpen{width:46px;height:46px;min-width:46px;font-size:27px;border-radius:14px;flex:0 0 46px;position:relative;z-index:2}
+.chat-header #messageSearchOpen svg{width:25px;height:25px}
