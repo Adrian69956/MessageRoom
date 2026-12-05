@@ -17,6 +17,8 @@ as $function$
 declare
   tombstone_username text := 'deleted_' || left(replace(old.id::text, '-', ''), 16);
 begin
+  perform pg_catalog.set_config('app.allow_profile_tombstone', 'on', true);
+
   insert into public.profiles (
     id, display_name, username, bio, allow_dm, avatar_url,
     last_seen_privacy, status, city, birthday, links,
@@ -63,7 +65,16 @@ returns trigger
 language plpgsql
 set search_path = ''
 as $function$
+declare
+  allow_tombstone boolean := coalesce(
+    current_setting('app.allow_profile_tombstone', true),
+    ''
+  ) = 'on';
 begin
+  if old.deleted_at is null and new.deleted_at is not null and not allow_tombstone then
+    new.deleted_at := null;
+  end if;
+
   if old.deleted_at is not null then
     new.deleted_at := old.deleted_at;
     new.display_name := 'Пользователь удалён';
