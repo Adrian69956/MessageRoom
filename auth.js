@@ -402,6 +402,12 @@ statusAdminLogin.addEventListener("click", () => {
   showAuth();
   setAuthMode("login");
 });
+const statusRefresh = document.getElementById("statusRefresh");
+if (statusRefresh) statusRefresh.addEventListener("click", () => {
+  statusRefresh.disabled = true;
+  statusRefresh.textContent = "Обновляем…";
+  window.location.reload();
+});
 statusLogout.addEventListener("click", () => sb.auth.signOut());
 
 function enterApp(user, prof) {
