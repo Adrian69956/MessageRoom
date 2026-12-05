@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>MessageRoom</title>
-  <link rel="stylesheet" href="style.css?v=20261205-service-inbox-2">
+  <link rel="stylesheet" href="style.css?v=20261205-restriction-panels-1">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/svg+xml" href="icon.svg?v=20261204-brand-refresh-2">
   <link rel="apple-touch-icon" href="icon.svg?v=20261129-mr-logo-1">
@@ -767,15 +767,19 @@
         <button class="save-btn" id="sendPersonalNotice">Отправить личное уведомление</button>
       </div>
       <div id="restrictionControls" class="settings-section">
-        <div class="settings-title">Временное ограничение (до 24 часов)</div>
+        <div class="settings-title">Временное ограничение</div>
+        <div class="restriction-tabs"><button type="button" class="active" id="restrictionIssueTab">Выдать ограничение</button><button type="button" id="restrictedUsersTab">Ограниченные пользователи</button></div>
+        <div id="restrictionIssuePanel">
         <select id="restrictionType">
           <option value="posts">Запрет публикаций</option>
           <option value="comments">Запрет комментариев</option>
           <option value="media">Запрет загрузки фото, видео и аудио</option>
+          <option value="chats">Запрет отправки сообщений во всех чатах</option>
         </select>
-        <label class="field"><span>Срок в часах (1–24)</span><input id="restrictionHours" type="number" min="1" max="24" value="24"></label>
+        <label class="field"><span>Срок в часах (1–1000)</span><input id="restrictionHours" type="number" min="1" max="1000" value="24"></label>
         <textarea id="restrictionReason" rows="2" maxlength="1000" placeholder="Причина ограничения"></textarea>
         <button class="save-btn" id="issueRestriction">Применить ограничение</button>
+        </div><div id="restrictedUsersPanel" hidden><div class="settings-msg" id="restrictedUsersStatus"></div><div id="restrictedUsersList" class="admin-users"></div><div id="restrictedUserDetail" class="restricted-user-detail" hidden></div></div>
       </div>
     </div>
   </div>
@@ -866,9 +870,9 @@
   <script src="push.js?v=1795780670"></script>
   <script src="admin.js?v=20261205-remove-donationalerts-1"></script>
   <script src="reports.js?v=20261205-feed-in-chats-1"></script>
-  <script src="staff.js?v=20261205-support-center-layout-3"></script>
+  <script src="staff.js?v=20261205-restricted-users-1"></script>
   <script src="notices.js?v=staff-notice-16"></script>
-  <script src="verification.js?v=20261205-verification-settings-1"></script>
+  <script src="verification.js?v=20261205-enforcement-status-2"></script>
   <script src="service-inbox.js?v=owner-inbox-2"></script>
 </body>
 </html>
