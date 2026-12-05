@@ -97,7 +97,7 @@ begin
  select jsonb_build_object('id',p.id,'username',p.username,'display_name',p.display_name,'banned',p.banned,'created_at',p.created_at,'last_sign_in_at',u.last_sign_in_at)
  into v_profile from public.profiles p join auth.users u on u.id=p.id where p.id=p_user_id;
  if v_profile is null then raise exception 'user_not_found'; end if;
- select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'type',r.restriction_type,'reason',r.reason,'created_at',r.created_at,'expires_at',r.expires_at,'revoked_at',r.revoked_at,'active',(r.revoked_at is null and r.expires_at>now())) order by r.created_at desc),'[]'::jsonb)
+ select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'type',r.restriction_type,'reason',r.reason,'created_by',r.created_by,'created_at',r.created_at,'expires_at',r.expires_at,'revoked_at',r.revoked_at,'active',(r.revoked_at is null and r.expires_at>now())) order by r.created_at desc),'[]'::jsonb)
  into v_restrictions from public.user_restrictions r where r.user_id=p_user_id;
  select coalesce(jsonb_agg(jsonb_build_object('id',w.id,'reason',w.reason,'created_at',w.created_at) order by w.created_at desc),'[]'::jsonb)
  into v_warnings from public.user_warnings w where w.user_id=p_user_id;
