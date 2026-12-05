@@ -156,3 +156,11 @@ with check (sender_id=auth.uid() and public.can_use() and public.is_chat_member(
  and not public.private_chat_blocked(chat_id) and not public.has_active_restriction(auth.uid(),'chats')
  and (public.chat_type(chat_id)<>'channel' or exists(select 1 from public.chat_members m where m.chat_id=messages.chat_id and m.user_id=auth.uid() and m.role in('owner','admin')))
  and (public.chat_type(chat_id) not in('group','channel') or exists(select 1 from public.chat_members m where m.chat_id=messages.chat_id and m.user_id=auth.uid() and m.can_send_messages)));
+
+-- Do not expose moderation RPCs to anonymous clients.
+revoke all on function public.admin_set_restriction(uuid,text,integer,text) from public,anon;
+grant execute on function public.admin_set_restriction(uuid,text,integer,text) to authenticated;
+revoke all on function public.staff_issue_warning(uuid,text) from public,anon;
+grant execute on function public.staff_issue_warning(uuid,text) to authenticated;
+revoke all on function public.staff_send_user_notice(uuid,text) from public,anon;
+grant execute on function public.staff_send_user_notice(uuid,text) to authenticated;
