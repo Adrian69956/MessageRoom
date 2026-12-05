@@ -2112,3 +2112,5 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .support-subnav{margin-top:0;padding:7px 0 10px;border-bottom:1px solid var(--border)}
 .support-subnav button{border-radius:11px}
 .profile-verification-admin-reply{flex:1 1 100%;min-width:180px;padding:9px 10px;border:1px solid var(--border);border-radius:9px;background:var(--bg-2);color:var(--text);font:inherit}
+
+.restriction-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}.restriction-tabs button{border:1px solid var(--border,#ddd);background:var(--panel,#fff);color:inherit;border-radius:10px;padding:9px 12px;cursor:pointer}.restriction-tabs button.active{background:var(--accent-soft,#e8efff);border-color:var(--accent,#4776d0)}.restricted-user-detail{margin-top:14px;padding:14px;border:1px solid var(--border,#ddd);border-radius:12px;line-height:1.55}.restricted-user-detail h3,.restricted-user-detail h4{margin:10px 0}.restricted-user-detail p{margin:6px 0}.mr-profile-verification-card textarea{width:100%;box-sizing:border-box;margin:8px 0}
