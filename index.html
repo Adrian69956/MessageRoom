@@ -633,8 +633,7 @@
       <nav class="admin-tabs" aria-label="Разделы админ-панели">
         <button type="button" class="active" data-admin-tab="users">Пользователи</button>
         <button type="button" data-admin-tab="deletion">Запросы на удаление <span id="adminDeletionBadge" class="admin-tab-badge"></span></button>
-        <button type="button" data-admin-tab="donations">DonationAlerts</button>
-        <button type="button" data-admin-tab="other">Другое</button>
+                <button type="button" data-admin-tab="other">Другое</button>
       </nav>
 
       <div class="settings-section" data-admin-panel="users">
@@ -654,14 +653,6 @@
             <button type="button" class="save-btn danger" id="adminDeletionApprove">Подтвердить удаление</button>
           </div>
         </div>
-      </div>
-
-      <div class="settings-section" data-admin-panel="donations" hidden>
-        <div class="settings-title">Добровольные донаты DonationAlerts</div>
-        <p class="settings-hint">Это список добровольной поддержки, а не подтверждение оплаты услуг или покупки галочки. Решения о подтверждении аккаунтов принимаются отдельно.</p>
-        <button type="button" class="save-btn" id="daRefresh">Обновить список</button>
-        <div class="settings-msg" id="daStatus"></div>
-        <div id="daDonations" class="admin-deletion-list">Нажмите «Обновить список».</div>
       </div>
 
       <div class="settings-section" data-admin-panel="other">
@@ -870,14 +861,14 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js?v=1795780670"></script>
   <script src="auth.js?v=20261205-deleted-users-3"></script>
-  <script src="script.js?v=20261205-single-official-badge-3"></script>
+  <script src="script.js?v=20261205-channel-verification-choice-1"></script>
   <script src="stories.js?v=20261204-extras-2"></script>
   <script src="push.js?v=1795780670"></script>
-  <script src="admin.js?v=20261205-donationalerts-inbox-1"></script>
-  <script src="reports.js?v=20261129-inline-feed-1"></script>
-  <script src="staff.js?v=20261205-support-center-nested-2"></script>
+  <script src="admin.js?v=20261205-remove-donationalerts-1"></script>
+  <script src="reports.js?v=20261205-feed-in-chats-1"></script>
+  <script src="staff.js?v=20261205-support-center-layout-3"></script>
   <script src="notices.js?v=staff-notice-16"></script>
-  <script src="verification.js?v=profile-verify-3"></script>
+  <script src="verification.js?v=20261205-verification-settings-1"></script>
   <script src="service-inbox.js?v=owner-inbox-2"></script>
 </body>
 </html>
