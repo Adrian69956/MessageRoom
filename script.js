@@ -599,7 +599,8 @@ function chatItem(c) {
   const top = el("div", "chat-top");
   const nm = el("div", "chat-name");
   nm.append(el("span", "nm", title));
-  if (isSystemChat(c)) nm.append(svgEl(ICONS.verified, "vbadge"));\n  if (c.isOfficial || (c.type==="private" && profiles[otherUserId(c)]?.is_official)) nm.append(officialAccountBadge());
+  if (isSystemChat(c)) nm.append(svgEl(ICONS.verified, "vbadge"));
+  if (c.isOfficial || (c.type==="private" && profiles[otherUserId(c)]?.is_official)) nm.append(officialAccountBadge());
   const listVerified=verifiedChannelBadge(c);if(listVerified)nm.append(listVerified);
   if (c.muted) nm.append(svgEl(ICONS.mute, "mute-ic"));
   top.append(nm);
@@ -918,7 +919,8 @@ function renderHeader() {
   if (!c) return;
   headName.innerHTML = "";
   headName.append(el("span", "nm", chatTitle(c)));
-  if (isSystemChat(c)) headName.append(svgEl(ICONS.verified, "vbadge"));\n  if (c.isOfficial || (c.type==="private" && profiles[otherUserId(c)]?.is_official)) headName.append(officialAccountBadge());
+  if (isSystemChat(c)) headName.append(svgEl(ICONS.verified, "vbadge"));
+  if (c.isOfficial || (c.type==="private" && profiles[otherUserId(c)]?.is_official)) headName.append(officialAccountBadge());
   const headerVerified=verifiedChannelBadge(c);if(headerVerified)headName.append(headerVerified);
   setAvatar(headAvatar, c);
   const st = chatStatus(c);
