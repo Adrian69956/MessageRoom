@@ -1912,3 +1912,33 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 }
 .status-refresh-compact:hover { background:var(--hover); border-color:var(--accent); color:var(--accent); }
 .status-refresh-compact:disabled { opacity:.6; cursor:wait; }
+
+
+/* Opaque action surfaces in profile menus and inline in-chat search. */
+.app.profile-fullscreen .profile-quick-actions{position:relative;z-index:310;overflow:visible}
+.app.profile-fullscreen .profile-quick-btn{
+ background:var(--bg-2,#f3f4f6)!important;color:var(--text)!important;
+ border:1px solid var(--border);box-shadow:0 2px 8px #00000012;opacity:1
+}
+.app.profile-fullscreen .profile-more-menu{background:var(--bg,#fff)!important;backdrop-filter:none;isolation:isolate}
+.app.profile-fullscreen .profile-more-menu .tg-item{background:var(--bg-2,#f3f4f6)!important;border:1px solid var(--border);opacity:1}
+.app.profile-fullscreen .profile-more-menu .tg-item:hover{background:var(--hover,#e9edf3)!important}
+.mr-folder-picker-panel,.mr-report-panel{background:var(--bg,#fff)!important;opacity:1;backdrop-filter:none}
+.mr-folder-picker-panel button,.mr-folder-picker-panel .tg-item{background:var(--bg-2,#f3f4f6);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px}
+.chat-inline-search{
+ position:relative;z-index:90;display:flex;flex-direction:column;gap:8px;
+ padding:10px 14px;background:var(--bg,#fff);border-bottom:1px solid var(--border);
+ box-shadow:0 5px 16px #0000000d
+}
+.chat-inline-search-head{display:flex;align-items:center;gap:8px}
+.chat-inline-search-head input{
+ flex:1;min-width:0;height:42px;padding:0 13px;border:1px solid var(--border);
+ border-radius:12px;background:var(--bg-2,#f4f5f7);color:var(--text);font:inherit;outline:none
+}
+.chat-inline-search-head input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 14%,transparent)}
+.chat-inline-search-close{width:38px;height:38px;border:0;border-radius:50%;background:var(--bg-2);color:var(--text);font-size:24px;cursor:pointer}
+.chat-inline-search-results{display:grid;gap:5px;max-height:min(38vh,300px);overflow:auto}
+.chat-inline-search-result{display:grid;gap:3px;padding:9px 11px;text-align:left;border:1px solid var(--border);border-radius:10px;background:var(--bg-2);color:var(--text);cursor:pointer}
+.chat-inline-search-result span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chat-inline-search-result small,.chat-inline-search-hint{font-size:12px;color:var(--text-muted)}
+.message.search-result-highlight{outline:3px solid var(--accent);outline-offset:3px}
