@@ -127,6 +127,7 @@
     const staffLayout=document.querySelector("#supportStaffView .support-staff-layout");
     if(queuePanel)queuePanel.style.display="none";
     if(chatReportPanel)chatReportPanel.style.display="none";
+    if(channelVerificationPanel)channelVerificationPanel.style.display="none";
     if(staffLayout)staffLayout.style.removeProperty("display");
     $id("supportCategoryTabs").innerHTML="";
     cats.forEach((cat,i)=>{
@@ -137,6 +138,7 @@
         $id("supportCategoryTabs").querySelectorAll("button").forEach(x=>x.classList.toggle("active",x===b));
         if(queuePanel)queuePanel.style.display="none";
         if(chatReportPanel)chatReportPanel.style.display="none";
+        if(channelVerificationPanel)channelVerificationPanel.style.display="none";
         if(staffLayout)staffLayout.style.removeProperty("display");
         loadStaffTickets();
       });
@@ -152,7 +154,11 @@
       const button=document.createElement("button");button.type="button";button.dataset.chatReportType=type;button.textContent=type==="channel"?"Каналы":"Группы";
       button.addEventListener("click",()=>openChatReports(type));
       $id("supportCategoryTabs").append(button);
-    });
+    });    if(isOwner()){
+      const verificationButton=document.createElement("button");verificationButton.type="button";verificationButton.dataset.channelVerification="true";verificationButton.textContent="Подтверждение";
+      verificationButton.addEventListener("click",openChannelVerificationQueue);
+      $id("supportCategoryTabs").append(verificationButton);
+    }
     supportCategory=cats[0];
     loadStaffTickets();
     if(isOwner())loadStaffAssignees();
@@ -375,6 +381,8 @@
 
   let chatReportType="channel";
   let chatReportPanel=null;
+  let channelVerificationPanel=null;
+  let channelVerificationFilter="pending";
   function ensureChatReportPanel(){
     if(chatReportPanel)return chatReportPanel;
     chatReportPanel=document.createElement("section");
@@ -431,10 +439,49 @@
     chatReportType=type;
     const panel=ensureChatReportPanel(),layout=document.querySelector("#supportStaffView .support-staff-layout"),feedQueue=$id("reportQueueOverlay");
     if(feedQueue)feedQueue.style.display="none";
+    if(channelVerificationPanel)channelVerificationPanel.style.display="none";
     if(layout)layout.style.display="none";
     panel.style.display="block";
     $id("supportCategoryTabs").querySelectorAll("button").forEach(button=>button.classList.toggle("active",button.dataset.chatReportType===type));
     loadChatReports();
+  }
+  function ensureChannelVerificationPanel(){
+    if(channelVerificationPanel)return channelVerificationPanel;
+    channelVerificationPanel=document.createElement("section");channelVerificationPanel.className="report-queue-inline";channelVerificationPanel.style.display="none";
+    channelVerificationPanel.innerHTML='<div class="settings-head"><h3>Заявки на подтверждение каналов</h3></div><div class="report-filters"><button type="button" class="report-filter active" data-verification-filter="pending">Новые</button><button type="button" class="report-filter" data-verification-filter="all">Все</button></div><div class="report-queue-list" id="channelVerificationList">Загрузка…</div>';
+    (chatReportPanel||document.querySelector("#supportStaffView .support-staff-layout"))?.after(channelVerificationPanel);
+    channelVerificationPanel.querySelectorAll("[data-verification-filter]").forEach(button=>button.addEventListener("click",()=>{channelVerificationFilter=button.dataset.verificationFilter;channelVerificationPanel.querySelectorAll("[data-verification-filter]").forEach(x=>x.classList.toggle("active",x===button));loadChannelVerificationRequests();}));
+    return channelVerificationPanel;
+  }
+  async function loadChannelVerificationRequests(){
+    if(!isOwner())return;
+    const panel=ensureChannelVerificationPanel(),list=panel.querySelector("#channelVerificationList");list.textContent="Загружаем заявки…";
+    let query=sb.from("channel_verification_requests").select("id,chat_id,applicant_id,organization_name,website_url,social_links,details,status,admin_note,created_at,chats(id,title,username,is_verified)").order("created_at",{ascending:false}).limit(150);
+    if(channelVerificationFilter==="pending")query=query.eq("status","pending");
+    const {data,error}=await query;list.innerHTML="";if(error){list.textContent="Не удалось загрузить заявки: "+error.message;return;}
+    if(!data?.length){list.textContent="Заявок пока нет.";return;}
+    const ids=[...new Set(data.map(row=>row.applicant_id).filter(Boolean))],peopleResult=ids.length?await sb.from("profiles").select("id,display_name,username").in("id",ids):{data:[]},byId={};(peopleResult.data||[]).forEach(p=>byId[p.id]=p);
+    data.forEach(request=>{
+      const chat=request.chats||{},who=byId[request.applicant_id],card=document.createElement("article");card.className="report-card channel-verification-card";
+      const head=document.createElement("div");head.className="report-card-head";const title=document.createElement("strong");title.textContent=chat.title||"Канал";head.append(title);
+      const state=document.createElement("span");state.className="report-priority";state.textContent=request.status==="pending"?"НОВАЯ":request.status==="approved"?"ОДОБРЕНА":"ОТКЛОНЕНА";head.append(state);card.append(head);
+      const meta=document.createElement("div");meta.className="report-card-meta";meta.textContent="Заявитель: "+(who?(who.username?"@"+who.username:who.display_name):"пользователь")+" · "+new Date(request.created_at).toLocaleString("ru-RU");card.append(meta);
+      const org=document.createElement("div");org.className="report-card-reason";org.textContent="Организация / проект: "+request.organization_name;card.append(org);
+      const link=document.createElement("a");link.href=request.website_url;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Официальный сайт: "+request.website_url;link.className="channel-verification-link";card.append(link);
+      if(request.social_links){const socials=document.createElement("div");socials.className="report-card-details";socials.textContent="Другие страницы: "+request.social_links;card.append(socials);}
+      if(request.details){const details=document.createElement("div");details.className="report-card-details";details.textContent="Пояснение: "+request.details;card.append(details);}
+      if(request.admin_note){const note=document.createElement("div");note.className="report-card-details";note.textContent="Комментарий администрации: "+request.admin_note;card.append(note);}
+      if(request.status==="pending"){const actions=document.createElement("div");actions.className="report-card-actions";
+        [["approved","Одобрить"],["rejected","Отклонить"]].forEach(([status,label])=>{const button=document.createElement("button");button.textContent=label;button.addEventListener("click",async()=>{const note=window.prompt(status==="approved"?"Комментарий к одобрению (необязательно)":"Причина отказа (необязательно)","")||"";button.disabled=true;const result=await sb.rpc("review_channel_verification_request",{p_request_id:request.id,p_status:status,p_admin_note:note});if(result.error){button.disabled=false;toast("Не удалось обработать заявку: "+result.error.message);return;}toast(status==="approved"?"Канал подтверждён":"Заявка отклонена");loadChannelVerificationRequests();});actions.append(button);});card.append(actions);}
+      list.append(card);
+    });
+  }
+  function openChannelVerificationQueue(){
+    if(!isOwner())return;
+    const panel=ensureChannelVerificationPanel(),layout=document.querySelector("#supportStaffView .support-staff-layout"),feedQueue=$id("reportQueueOverlay");
+    if(feedQueue)feedQueue.style.display="none";if(chatReportPanel)chatReportPanel.style.display="none";if(layout)layout.style.display="none";panel.style.display="block";
+    $id("supportCategoryTabs").querySelectorAll("button").forEach(button=>button.classList.toggle("active",button.dataset.channelVerification==="true"));
+    loadChannelVerificationRequests();
   }
   async function loadStaffTickets(){
     const list=$id("supportStaffTickets");list.innerHTML="Загрузка…";
