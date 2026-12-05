@@ -1977,3 +1977,27 @@ ness(1.06)}.create-chat-visible:first-letter{font-size:18px}@media(max-width:420
 .channel-verification-link{display:block;margin:8px 0;color:var(--accent);overflow-wrap:anywhere;font-size:13px}
 .channel-verification-card{background:var(--bg,#fff);color:var(--text)}
 @media(max-width:600px){.mr-verification-panel{padding:18px;border-radius:16px}.mr-verification-actions>*{flex:1}}
+
+/* Refined MessageRoom poll cards */
+.chat-poll{width:min(390px,calc(100vw - 100px));padding:15px;border:1px solid var(--border);border-radius:19px;background:var(--panel,var(--bg-2));box-shadow:0 7px 22px #0000000c}
+.chat-poll-heading{display:flex;align-items:flex-start;gap:11px;margin-bottom:12px}
+.chat-poll-icon{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border-radius:13px;background:var(--grad-soft);color:var(--accent);font-size:21px;font-weight:800}
+.chat-poll-heading-copy{display:grid;gap:4px;min-width:0}
+.chat-poll-kicker{font-size:9px;letter-spacing:.12em;font-weight:800;color:var(--accent)}
+.chat-poll-question{margin:0;font-size:15px;line-height:1.4;font-weight:750}
+.chat-poll-meta{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.chat-poll-chip{padding:4px 8px;border:1px solid var(--border);border-radius:999px;color:var(--text-muted);font-size:10px;font-weight:650}
+.poll-vote-option{padding:11px 12px;margin:7px 0;border-radius:13px;background:var(--bg);transition:transform .15s,border-color .15s,background .15s}
+.poll-vote-option:active{transform:scale(.985)}
+.poll-vote-option.selected{border-color:var(--accent);background:var(--grad-soft)}
+.poll-option-top{align-items:center;min-height:19px}
+.poll-option-label{min-width:0;overflow-wrap:anywhere}
+.poll-option-result{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.poll-option-count{font-size:11px}
+.poll-selected-mark{display:grid;place-items:center;width:17px;height:17px;border-radius:50%;background:var(--accent);color:white;font-size:11px;font-weight:900}
+.poll-result-track{height:6px;margin-top:9px;background:var(--border)}
+.poll-result-fill{background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 68%,#8b7cff));}
+.poll-foot.poll-stats-open{display:flex;justify-content:space-between;align-items:center;padding:11px 1px 0;margin-top:11px;text-align:left}
+.poll-total-votes{color:var(--text-muted);font-size:11px}
+.poll-view-results{font-size:11px;font-weight:750}
+@media(max-width:520px){.chat-poll{width:min(100%,calc(100vw - 92px));padding:13px}.chat-poll-icon{width:34px;height:34px;flex-basis:34px;border-radius:11px}}
