@@ -130,6 +130,7 @@
     detail.append(el("p","","Регистрация: "+(p.created_at?new Date(p.created_at).toLocaleString("ru-RU"):"нет данных")));
     detail.append(el("p","","Последний вход: "+(p.last_sign_in_at?new Date(p.last_sign_in_at).toLocaleString("ru-RU"):"нет данных")));
     detail.append(el("p","","Жалобы на публикации автора: "+data.post_reports+" · Жалобы на чаты, где он участник: "+data.chat_reports));
+    detail.append(el("p","settings-msg","Повторные жалобы отображаются для проверки и сами по себе не приводят к автоматической блокировке."));
     if(p.banned){
       const unblock=el("button","save-btn","Снять блокировку мессенджера");
       unblock.type="button";
