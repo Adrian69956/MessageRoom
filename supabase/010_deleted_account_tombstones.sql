@@ -99,6 +99,23 @@ create trigger profiles_keep_deleted_tombstone
 before update on public.profiles
 for each row execute function public.keep_deleted_profile_tombstone();
 
+-- Existing sessions also lose application access as soon as the profile is tombstoned.
+create or replace function public.can_use()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $function$
+  select coalesce((
+           select not banned and deleted_at is null
+           from public.profiles
+           where id = auth.uid()
+         ), false)
+     and (public.is_admin()
+          or not coalesce((select maintenance from public.app_settings where id = 1), false));
+$function$;
+
 -- Backfill any profiles already left orphaned by older account deletions.
 update public.profiles p
 set display_name = 'Пользователь удалён',
