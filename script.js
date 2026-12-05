@@ -2469,8 +2469,16 @@ function stopApp() {
 
 // ===================== Левая колонка: экраны и меню =====================
 function showScreen(id) {
-  if (app.classList.contains("feed-mode")) { app.classList.remove("feed-mode"); const feed=$("feedScreen"); if(feed) feed.style.removeProperty("display"); $("railFeed").classList.remove("active"); }
-  document.querySelectorAll("#left > .screen").forEach((s) => s.classList.toggle("active", s.id === id));
+  app.classList.remove("feed-mode");
+  const feed=$("feedScreen"); if(feed) feed.style.removeProperty("display");
+  $("railFeed").classList.remove("active");
+  // Only one left-column tab can be visible at a time.
+  document.querySelectorAll("#left > .screen").forEach((s) => {
+    s.classList.remove("active");
+    s.hidden = s.id !== id;
+  });
+  const selectedScreen=$(id);
+  if(selectedScreen){selectedScreen.hidden=false;selectedScreen.classList.add("active");}
   document.querySelectorAll("#left .screen").forEach(s => { if (s.parentElement !== $("left")) s.classList.remove("active"); });
   const railId = id === "scrChats" || id === "scrContacts" || id === "scrArchive" ? id : "scrSettings";
   document.querySelectorAll(".rail-btn[data-rail]").forEach((b) => b.classList.toggle("active", b.dataset.rail === railId));
@@ -2482,7 +2490,7 @@ function showScreen(id) {
   if (id === "scrNotif") fillNotif();
   if (id === "scrAppearance") fillAppearance();
 }
-function go(id) { closeMenus(); screenStack.push(id); showScreen(id); }
+function go(id) { closeMenus(); screenStack = [id]; showScreen(id); }
 function back() { if (screenStack.length > 1) screenStack.pop(); showScreen(screenStack[screenStack.length - 1]); }
 document.querySelectorAll("[data-back]").forEach((b) => b.addEventListener("click", back));
 document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => go(b.dataset.go)));
@@ -2563,7 +2571,7 @@ document.querySelectorAll(".rail-btn[data-rail]").forEach((b) => b.addEventListe
   closeMenus();
   app.classList.remove("feed-mode");
   $("railFeed").classList.remove("active");
-  screenStack = b.dataset.rail === "scrChats" ? ["scrChats"] : ["scrChats", b.dataset.rail];
+  screenStack = [b.dataset.rail];
   showScreen(b.dataset.rail);
   if (window.innerWidth <= 768 && currentId) closeChat();
 }));
@@ -3048,6 +3056,8 @@ function scheduleFeedReload() {
 }
 
 function enterFeed() {
+  screenStack = [];
+  document.querySelectorAll("#left > .screen").forEach((screen) => { screen.classList.remove("active"); screen.hidden = true; });
   app.classList.add("feed-mode");
   $("feedScreen").style.display = "flex";
   app.classList.remove("in-chat");
